@@ -850,7 +850,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-20 18:13";
+  var BUILD="2026-12-20 18:16";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1262,9 +1262,19 @@
     });
   }
 
+  function rateMsg(e){
+    var m=String(e&&e.message||e||"");
+    if(/429|rate limit|too many requests/i.test(m)){
+      var wait=m.match(/try again in ([^.\n]+)/i);
+      return "Groq's free limit is 10 requests a minute and 100 a day — you have hit it"
+             + (wait?". Try again in "+wait[1]:". Wait a minute and try again");
+    }
+    return "";
+  }
   function gErr(e){
+    var r=rateMsg(e); if(r) return r;
     var m=e&&e.message?e.message:"";
-    if(e&&e.status===429) return "Daily AI limit reached, or too many requests. Try later.";
+    if(e&&e.status===429) return "Groq's free limit is 10 requests a minute and 100 a day — you have hit it. Wait a minute.";
     if(e&&e.status===502) return "Both AI models failed upstream. Try again, or pick another model.";
     if(e&&e.status===401) return "Signed out. Sign in again from Settings.";
     if(e&&e.status===403) return "That account is not allowed to use the AI endpoint.";
@@ -1279,6 +1289,7 @@
   function warmUp(){
     if(warmed || !signedIn()) return;
     warmed=true;
+    if(cfg.model && fastModel()) return;   // already known — do not spend a request
     listModels().then(function(names){
       if(!names.length) return;
       names.sort(bySize);
@@ -1985,7 +1996,7 @@
       btn.textContent="Looking it up… "+Math.round((Date.now()-t0)/1000)+"s";
     }, 1000);
     (fastModel() ? Promise.resolve() : listModels().catch(function(){}))
-      .then(function(){ return gJson(lookupPrompt(word), { fast:true }); })
+      .then(function(){ return gJson(fullPrompt(word), { fast:true }); })
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         draft=cardFromFull(r, word);
@@ -1993,7 +2004,7 @@
         if(dup){ qStatCard(draft.de+" is already saved", dup.id); return; }
         cards.unshift(draft); save();          // saved straight away — nothing to lose
         if(draft.cat==="noun" && !draft.aiArt && gOn()) verifyArticle(draft.id);
-        try{ exploreLater(draft.id); }catch(e){}
+        // the deep dive came with the card; no second request
         editing=true; justAdded=true;
         $("q-word").value=""; lastLookup="";
         openForm();
@@ -3420,7 +3431,7 @@
     }
     var btn=$("v-add"); btn.disabled=true; btn.textContent="…";
     vStat("Looking up "+w+"…");
-    gJson(lookupPrompt(w))
+    gJson(fullPrompt(w), { fast:true })
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         var c=cardFromFull(r, w);
@@ -3436,7 +3447,6 @@
           return;
         }
         cards.unshift(c); save();
-        try{ exploreLater(c.id); }catch(e){}
         $("v-word").value="";
         var where = c.cat==="noun" ? (c.art||"nouns") : c.cat;
         vStat("Saved "+((c.art?c.art+" ":"")+c.de)+" → "+where);
