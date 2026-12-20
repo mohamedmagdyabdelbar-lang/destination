@@ -850,7 +850,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-20 18:04";
+  var BUILD="2026-12-20 18:08";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1984,7 +1984,8 @@
     var tick=setInterval(function(){
       btn.textContent="Looking it up… "+Math.round((Date.now()-t0)/1000)+"s";
     }, 1000);
-    gJson(lookupPrompt(word), { fast:true })
+    (fastModel() ? Promise.resolve() : listModels().catch(function(){}))
+      .then(function(){ return gJson(lookupPrompt(word), { fast:true }); })
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         draft=cardFromFull(r, word);
@@ -2546,12 +2547,12 @@
     step("1. function reachable (no AI)", function(){ return listModels(); })
     .then(function(){
       return step("2. tiny AI call (fast model)", function(){
-        return gJson('Reply with ONLY {"ok":1}', { fast:true });
+        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}', { fast:true });
       });
     })
     .then(function(){
       return step("3. tiny AI call (big model)", function(){
-        return gJson('Reply with ONLY {"ok":1}');
+        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}');
       });
     })
     .then(function(){
