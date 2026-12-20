@@ -850,7 +850,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-20 18:16";
+  var BUILD="2026-12-21 00:11";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1189,7 +1189,9 @@
         if(!r.ok){
           var m = (j && (j.error && (j.error.message||j.error) || j.message)) || ("HTTP "+r.status);
           var err=new Error(typeof m==="string"?m:("HTTP "+r.status));
-          err.status=r.status; throw err;
+          err.status=r.status;
+          try{ err.retryAfter=r.headers.get("retry-after")||""; }catch(e){}
+          throw err;
         }
         lastMs=Date.now()-t0;
         return j;
@@ -1215,7 +1217,6 @@
   }
   function gJson(prompt, opts){
     opts=opts||{}; opts.json=true; if(typeof opts.temp!=="number") opts.temp=0.2;
-    if(opts.fast && fastModel()) opts.model=fastModel();
     return gCall([{ parts:[{text:prompt}] }], opts).then(function(t){
       try{ return JSON.parse(t); }
       catch(e){
@@ -1226,18 +1227,10 @@
     });
   }
   // biggest model first: "120b" beats "27b" beats "7b"; unknown sizes last
-  // a dictionary lookup does not need the largest model; the chat tutor does
-  function fastModel(){
-    var l=[]; try{ l=JSON.parse(localStorage.getItem("gvt-models")||"[]"); }catch(e){}
-    // the smallest model that is still good at German: under ~15B the quality drops,
-    // and allam is tuned for Arabic
-    var sized=l.filter(function(n){
-      var m=String(n).match(/(\d+(?:\.\d+)?)\s*b\b/i);
-      return m && parseFloat(m[1])>=15 && !/allam/i.test(n);
-    });
-    if(sized.length<2) return "";
-    sized.sort(bySize);
-    return sized[sized.length-1];
+  // model names no longer carry a size, so there is no second model to choose:
+  // the function decides the provider and the user picks the model in Settings
+  function knownModels(){
+    try{ return JSON.parse(localStorage.getItem("gvt-models")||"[]"); }catch(e){ return []; }
   }
   function bySize(a,b){
     var n=function(x){ var m=String(x).match(/(\d+(?:\.\d+)?)\s*b\b/i); return m?parseFloat(m[1]):-1; };
@@ -1262,19 +1255,20 @@
     });
   }
 
+  // the function names the provider and model itself, so repeat what it said
   function rateMsg(e){
-    var m=String(e&&e.message||e||"");
-    if(/429|rate limit|too many requests/i.test(m)){
-      var wait=m.match(/try again in ([^.\n]+)/i);
-      return "Groq's free limit is 10 requests a minute and 100 a day — you have hit it"
-             + (wait?". Try again in "+wait[1]:". Wait a minute and try again");
-    }
-    return "";
+    if(!e || e.status!==429) return "";
+    var msg=String(e.message||"").trim();
+    var secs=parseInt(e.retryAfter,10);
+    var when = secs>0 ? (secs>90 ? "Try again in "+Math.ceil(secs/60)+" min."
+                                 : "Try again in "+secs+"s.")
+                      : "Wait a minute and try again.";
+    return (msg ? "Rate limit reached — "+msg+". " : "Rate limit reached. ") + when;
   }
   function gErr(e){
     var r=rateMsg(e); if(r) return r;
     var m=e&&e.message?e.message:"";
-    if(e&&e.status===429) return "Groq's free limit is 10 requests a minute and 100 a day — you have hit it. Wait a minute.";
+    if(e&&e.status===429) return "Rate limit reached. Wait a minute and try again.";
     if(e&&e.status===502) return "Both AI models failed upstream. Try again, or pick another model.";
     if(e&&e.status===401) return "Signed out. Sign in again from Settings.";
     if(e&&e.status===403) return "That account is not allowed to use the AI endpoint.";
@@ -1289,7 +1283,7 @@
   function warmUp(){
     if(warmed || !signedIn()) return;
     warmed=true;
-    if(cfg.model && fastModel()) return;   // already known — do not spend a request
+    if(cfg.model && knownModels().length) return;   // already known — do not spend a request
     listModels().then(function(names){
       if(!names.length) return;
       names.sort(bySize);
@@ -1995,8 +1989,8 @@
     var tick=setInterval(function(){
       btn.textContent="Looking it up… "+Math.round((Date.now()-t0)/1000)+"s";
     }, 1000);
-    (fastModel() ? Promise.resolve() : listModels().catch(function(){}))
-      .then(function(){ return gJson(fullPrompt(word), { fast:true }); })
+    (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
+      .then(function(){ return gJson(fullPrompt(word)); })
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         draft=cardFromFull(r, word);
@@ -2575,21 +2569,19 @@
       return fnCall({ action:"__ping__" }).catch(function(){});
     }, 3)
     .then(function(){
-      return run("B. tiny AI, fast model  ", function(){
-        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}', { fast:true })
-          .catch(function(){});
-      }, 3);
-    })
-    .then(function(){
-      return run("C. tiny AI, big model   ", function(){
+      return run("B. tiny AI call        ", function(){
         return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}')
           .catch(function(){});
       }, 3);
     })
     .then(function(){
+      return run("C. real word lookup    ", function(){
+        return gJson(fullPrompt("Tisch")).catch(function(){});
+      }, 3);
+    })
+    .then(function(){
       lines.push("");
-      lines.push("fast: "+(fastModel()||"(none)"));
-      lines.push("big:  "+cfg.model);
+      lines.push("model: "+cfg.model);
       show();
       b.disabled=false; b.textContent="Test speed";
     });
@@ -3431,7 +3423,7 @@
     }
     var btn=$("v-add"); btn.disabled=true; btn.textContent="…";
     vStat("Looking up "+w+"…");
-    gJson(fullPrompt(w), { fast:true })
+    gJson(fullPrompt(w))
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         var c=cardFromFull(r, w);
