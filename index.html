@@ -850,7 +850,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-20 18:08";
+  var BUILD="2026-12-20 18:13";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2529,41 +2529,56 @@
   }
 
   on("n-go", "click", addNote);
-  // three timed calls, to tell a slow function apart from a slow model
+  // repeat each call, because a single sample hides how much the latency swings
   on("g-speed", "click", function(){
     var out=$("g-speedout"), b=$("g-speed");
     if(!signedIn()){ out.textContent="Sign in first."; return; }
     b.disabled=true; b.textContent="Testing…"; out.textContent="";
-    var lines=[];
-    var show=function(){ out.textContent=lines.join("\n"); };
-    var step=function(label, fn){
-      var t=Date.now();
-      return fn().then(function(){
-        lines.push(label+": "+(Date.now()-t)+" ms"); show();
-      }, function(e){
-        lines.push(label+": FAILED after "+(Date.now()-t)+" ms — "+(e&&e.message||e)); show();
-      });
-    };
-    step("1. function reachable (no AI)", function(){ return listModels(); })
+    var lines=[], show=function(){ out.textContent=lines.join("\n"); };
+    var wait=function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+
+    function run(label, fn, n){
+      var times=[];
+      var one=function(i){
+        if(i>=n){
+          times.sort(function(x,y){ return x-y; });
+          lines.push(label+": "+times.join(" / ")+" ms");
+          show(); return Promise.resolve();
+        }
+        var t=Date.now();
+        return fn().then(function(){ times.push(Date.now()-t); },
+                         function(){ times.push(Date.now()-t); })
+          .then(function(){ return wait(1500); })
+          .then(function(){ return one(i+1); });
+      };
+      return one(0);
+    }
+
+    lines.push("each run three times, sorted, 1.5s apart");
+    lines.push("");
+    show();
+
+    // an action the function does not know: it answers without ever calling the AI,
+    // so this is the round trip to Supabase and back, with no AI in it
+    run("A. function only, no AI ", function(){
+      return fnCall({ action:"__ping__" }).catch(function(){});
+    }, 3)
     .then(function(){
-      return step("2. tiny AI call (fast model)", function(){
-        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}', { fast:true });
-      });
+      return run("B. tiny AI, fast model  ", function(){
+        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}', { fast:true })
+          .catch(function(){});
+      }, 3);
     })
     .then(function(){
-      return step("3. tiny AI call (big model)", function(){
-        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}');
-      });
-    })
-    .then(function(){
-      return step("4. real lookup (fast model)", function(){
-        return gJson(lookupPrompt("Tisch"), { fast:true });
-      });
+      return run("C. tiny AI, big model   ", function(){
+        return gJson('Reply with ONLY this JSON object and nothing else: {"ok":1}')
+          .catch(function(){});
+      }, 3);
     })
     .then(function(){
       lines.push("");
-      lines.push("fast model: "+(fastModel()||"(none — using "+cfg.model+")"));
-      lines.push("big model:  "+cfg.model);
+      lines.push("fast: "+(fastModel()||"(none)"));
+      lines.push("big:  "+cfg.model);
       show();
       b.disabled=false; b.textContent="Test speed";
     });
