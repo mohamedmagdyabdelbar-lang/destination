@@ -783,7 +783,9 @@
         <select id="g-model"><option value="">— load models —</option></select>
       </div>
       <button class="btn" id="g-load">Load models</button>
+      <button class="btn" id="g-speed">Test speed</button>
       <div class="qstat" id="g-stat"></div>
+      <pre id="g-speedout" style="white-space:pre-wrap;font-size:12px;color:var(--muted);margin:8px 0 0"></pre>
     </div>
   </div>
 
@@ -848,7 +850,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-20 17:37";
+  var BUILD="2026-12-20 18:04";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2526,6 +2528,45 @@
   }
 
   on("n-go", "click", addNote);
+  // three timed calls, to tell a slow function apart from a slow model
+  on("g-speed", "click", function(){
+    var out=$("g-speedout"), b=$("g-speed");
+    if(!signedIn()){ out.textContent="Sign in first."; return; }
+    b.disabled=true; b.textContent="Testing…"; out.textContent="";
+    var lines=[];
+    var show=function(){ out.textContent=lines.join("\n"); };
+    var step=function(label, fn){
+      var t=Date.now();
+      return fn().then(function(){
+        lines.push(label+": "+(Date.now()-t)+" ms"); show();
+      }, function(e){
+        lines.push(label+": FAILED after "+(Date.now()-t)+" ms — "+(e&&e.message||e)); show();
+      });
+    };
+    step("1. function reachable (no AI)", function(){ return listModels(); })
+    .then(function(){
+      return step("2. tiny AI call (fast model)", function(){
+        return gJson('Reply with ONLY {"ok":1}', { fast:true });
+      });
+    })
+    .then(function(){
+      return step("3. tiny AI call (big model)", function(){
+        return gJson('Reply with ONLY {"ok":1}');
+      });
+    })
+    .then(function(){
+      return step("4. real lookup (fast model)", function(){
+        return gJson(lookupPrompt("Tisch"), { fast:true });
+      });
+    })
+    .then(function(){
+      lines.push("");
+      lines.push("fast model: "+(fastModel()||"(none — using "+cfg.model+")"));
+      lines.push("big model:  "+cfg.model);
+      show();
+      b.disabled=false; b.textContent="Test speed";
+    });
+  });
   on("fab", "click", function(){
     var wb=document.querySelector('.mode[data-mode="word"]'); if(wb) wb.click();
     go("add");
