@@ -170,6 +170,9 @@
     display:flex;align-items:center;justify-content:center;padding:0 0 3px;
   }
   .fab:active{transform:scale(.94)}
+  .lnote{font-size:12px;color:var(--muted);margin:6px 0 2px;width:100%}
+  .loose.picking .chip{opacity:.65}
+  .loose.picking .chip.pick{opacity:1;background:#5b2330;border-color:#b3485f;color:#ffd9e0}
   .nav{
     position:fixed;left:0;right:0;bottom:0;z-index:40;
     display:grid;grid-template-columns:repeat(5,1fr);
@@ -850,7 +853,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-21 00:11";
+  var BUILD="2026-12-21 12:59";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -3516,7 +3519,9 @@
       if(loose.length){
         out+='<div class="loose"><div class="lhead">'
            + loose.length+' noun'+(loose.length===1?'':'s')+' with no article yet'
-           + '<button class="act" id="sort-loose">✦ Sort with AI</button></div><div class="lrow">';
+           + '<button class="act" id="sort-loose">✦ Sort with AI</button>'
+           + '<button class="act" id="pick-loose">Remove some</button></div>'
+           + '<div class="lnote" id="loose-note"></div><div class="lrow">';
         loose.forEach(function(c){
           out+='<button class="chip" data-id="'+c.id+'">'+esc(c.de)+'</button>';
         });
@@ -3540,6 +3545,37 @@
       body.innerHTML=out+'</div>';
       var sl=$("sort-loose");
       if(sl) sl.addEventListener("click", function(){ sortLoose(sl, loose); });
+
+      // tick the ones that are not words you meant to learn, then delete them
+      var pl=$("pick-loose");
+      if(pl) pl.addEventListener("click", function(){
+        var on=document.querySelector(".loose").classList.toggle("picking");
+        pl.textContent = on ? "Cancel" : "Remove some";
+        var note=$("loose-note");
+        if(!on){ note.innerHTML=""; return; }
+        note.textContent="Tap the ones to delete, then press Delete.";
+        var bar=document.createElement("div");
+        bar.style.marginTop="8px";
+        var del=document.createElement("button");
+        del.className="act"; del.textContent="Delete selected";
+        del.addEventListener("click", function(){
+          var picked=[].slice.call(document.querySelectorAll(".loose .chip.pick"));
+          if(!picked.length){ note.textContent="Nothing ticked yet."; return; }
+          if(del.dataset.sure!=="1"){
+            del.dataset.sure="1";
+            del.textContent="Delete "+picked.length+" — tap again";
+            return;
+          }
+          var n=0;
+          picked.forEach(function(ch){
+            var t=cards.filter(function(x){ return x.id===ch.getAttribute("data-id"); })[0];
+            if(t){ t.deleted=true; touch(t); n++; }
+          });
+          save(); toast(n+" deleted"); renderVocab();
+        });
+        bar.appendChild(del);
+        note.appendChild(bar);
+      });
     }else{
       if(!pool.length) body.innerHTML='<div class="empty">Nothing here yet.</div>';
       else{
@@ -3553,6 +3589,14 @@
     }
     body.querySelectorAll("[data-id]").forEach(function(el){
       el.addEventListener("click", function(){
+        if(el.classList.contains("chip") &&
+           document.querySelector(".loose") &&
+           document.querySelector(".loose").classList.contains("picking")){
+          el.classList.toggle("pick");
+          var d=$("loose-note") && $("loose-note").querySelector("button");
+          if(d){ d.dataset.sure="0"; d.textContent="Delete selected"; }
+          return;
+        }
         if(document.body.classList.contains("hp") && tab==="noun"){
           var p=el.querySelector(".p");
           if(p && !p.classList.contains("show")){ p.classList.add("show"); return; }
