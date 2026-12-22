@@ -853,7 +853,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-21 12:59";
+  var BUILD="2026-12-22 15:19";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1323,6 +1323,8 @@
       $("s-"+n).classList.toggle("hide", n!==v);
     });
     window.scrollTo(0,0);
+    var fb=$("fab");
+    if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
     if(v==="add") warmUp();
