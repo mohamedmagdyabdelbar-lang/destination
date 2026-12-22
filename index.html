@@ -31,8 +31,23 @@
   input,select,textarea{font-family:inherit}
   a{color:var(--accent)}
 
-  .top{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-height:30px}
-  .back{background:none;border:none;color:var(--muted);font-size:22px;line-height:1;padding:2px 6px 4px 0}
+  /* the header stays put, so the way back is always on screen */
+  .top{
+    display:flex;align-items:center;gap:10px;min-height:30px;
+    position:sticky;top:0;z-index:30;
+    margin:-16px -12px 14px;padding:10px 12px;
+    background:rgba(11,13,19,.92);
+    -webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);
+    border-bottom:1px solid transparent;
+  }
+  .top.stuck{border-bottom-color:var(--line)}
+  .back{
+    flex:0 0 auto;width:36px;height:36px;border-radius:50%;
+    background:var(--field);border:1px solid var(--line);color:var(--text);
+    font-size:19px;line-height:1;padding:0 2px 2px 0;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .back:active{background:var(--line)}
   .top h2{font-size:16px;font-weight:650;margin:0;letter-spacing:-.01em}
   .top .sp{flex:1}
 
@@ -914,7 +929,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-22 17:11";
+  var BUILD="2026-12-22 18:42";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -3808,6 +3823,13 @@
   $("lvl").value=level;
   $("f-ai").style.display = gOn()?"":"none";
   go("home", { replace:true });
+
+  window.addEventListener("scroll", function(){
+    var stuck = window.scrollY > 4;
+    document.querySelectorAll(".top").forEach(function(t){
+      t.classList.toggle("stuck", stuck);
+    });
+  }, { passive:true });
 
   window.addEventListener("popstate", function(e){
     var st = e.state || { v:"home" };
