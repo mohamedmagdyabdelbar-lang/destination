@@ -170,6 +170,54 @@
     display:flex;align-items:center;justify-content:center;padding:0 0 3px;
   }
   .fab:active{transform:scale(.94)}
+
+  /* ---------- motion ---------- */
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+  @keyframes okFlash{0%{box-shadow:0 0 0 0 rgba(77,208,154,.55)}100%{box-shadow:0 0 0 18px rgba(77,208,154,0)}}
+  @keyframes noFlash{0%{box-shadow:0 0 0 0 rgba(255,107,107,.55)}100%{box-shadow:0 0 0 18px rgba(255,107,107,0)}}
+  @keyframes flame{0%,100%{transform:scale(1)}50%{transform:scale(1.18) rotate(-6deg)}}
+  @keyframes drawTick{to{stroke-dashoffset:0}}
+  @keyframes fall{to{transform:translateY(190px) rotate(420deg);opacity:0}}
+
+  section:not(.hide){animation:rise .26s ease both}
+  .card{animation:flipIn .3s ease both;transform-origin:50% 50%}
+  .grades .gr{animation:rise .22s ease both}
+  .grades .gr:nth-child(2){animation-delay:.04s}
+  .grades .gr:nth-child(3){animation-delay:.08s}
+  .card.ok{animation:okFlash .5s ease-out}
+  .card.no{animation:noFlash .5s ease-out}
+  .streak{animation:pop .35s ease both}
+  .streak .fl{display:inline-block;animation:flame 1.8s ease-in-out infinite}
+
+  /* progress ring */
+  .prog{display:flex;align-items:center;gap:13px;margin:0 0 12px}
+  .ring{flex:0 0 58px;width:58px;height:58px;position:relative}
+  .ring svg{transform:rotate(-90deg);display:block}
+  .ring .bg{stroke:var(--field)}
+  .ring .fg{stroke:url(#rg);stroke-linecap:round;transition:stroke-dashoffset 1.1s cubic-bezier(.22,1,.36,1)}
+  .ring .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .prog .side{flex:1;min-width:0}
+
+  /* study progress */
+  .sprog{height:4px;border-radius:3px;background:var(--field);overflow:hidden;margin:0 0 10px}
+  .sprog i{display:block;height:100%;width:0;border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),var(--die));transition:width .45s ease}
+
+  /* finished a session */
+  .cheer{position:relative;text-align:center;padding:8px 0 2px}
+  .cheer svg{width:62px;height:62px}
+  .cheer .tick{fill:none;stroke:var(--die);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:60;stroke-dashoffset:60;animation:drawTick .5s .15s ease forwards}
+  .cheer .ring2{fill:none;stroke:var(--die);stroke-width:4;opacity:.3}
+  .conf{position:absolute;top:6px;left:50%;width:7px;height:11px;border-radius:2px;animation:fall 1.1s ease-in forwards}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
+      transition-duration:.001ms !important}
+  }
   .lnote{font-size:12px;color:var(--muted);margin:6px 0 2px;width:100%}
   .loose.picking .chip{opacity:.65}
   .loose.picking .chip.pick{opacity:1;background:#5b2330;border-color:#b3485f;color:#ffd9e0}
@@ -582,8 +630,21 @@
     <button class="stat" id="tile-learned"><b id="st-learned">0</b><span>LEARNED</span></button>
   </div>
   <div class="prog">
-    <div class="track"><div class="fill" id="prog-fill"></div></div>
-    <div class="lab"><span id="prog-left"></span><span id="prog-right"></span></div>
+    <div class="ring">
+      <svg viewBox="0 0 58 58" width="58" height="58" aria-hidden="true">
+        <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6f7bff"/><stop offset="1" stop-color="#4dd09a"/>
+        </linearGradient></defs>
+        <circle class="bg" cx="29" cy="29" r="24" fill="none" stroke-width="6"/>
+        <circle class="fg" id="ring-fg" cx="29" cy="29" r="24" fill="none" stroke-width="6"
+                stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
+      </svg>
+      <div class="pc" id="ring-pc">0%</div>
+    </div>
+    <div class="side">
+      <div class="track"><div class="fill" id="prog-fill"></div></div>
+      <div class="lab"><span id="prog-left"></span><span id="prog-right"></span></div>
+    </div>
   </div>
   <div id="streak-wrap"></div>
   <div class="syncnote" id="sync-note"></div>
@@ -853,7 +914,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-22 15:19";
+  var BUILD="2026-12-22 15:50";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -951,6 +1012,23 @@
   /* ============ SRS ============ */
   function status(c){ return !c.reps?"new":(c.ivl>=21?"learned":"learning"); }
   function dueCards(){ var n=Date.now(); return live().filter(function(c){ return c.due<=n; }); }
+  function confetti(host){
+    if(!host) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var cols=["#6f7bff","#4dd09a","#ffc53d","#ff6b6b","#4dd0e1"];
+    for(var i=0;i<14;i++){
+      (function(i){
+        var d=document.createElement("i");
+        d.className="conf";
+        d.style.background=cols[i%cols.length];
+        d.style.marginLeft=(Math.random()*180-90).toFixed(0)+"px";
+        d.style.animationDelay=(Math.random()*0.25).toFixed(2)+"s";
+        host.appendChild(d);
+        setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 1600);
+      })(i);
+    }
+  }
+
   function grade(c,g){
     if(g===0){ c.lapses++; c.ease=Math.max(1.3,c.ease-0.2); c.ivl=0; c.due=Date.now()+600000; }
     else if(g===1){ c.ease=Math.max(1.3,c.ease-0.15); c.ivl=c.reps?Math.max(1,Math.round(c.ivl*1.2)):1; c.due=Date.now()+c.ivl*DAY; }
@@ -1355,16 +1433,44 @@
   on("nav-ai", "click", function(){ chatCtx=null; go("ai"); });
 
   /* ============ home ============ */
+  // count a number up rather than snapping to it
+  function countTo(el, to){
+    if(!el) return;
+    var from=parseInt(el.textContent,10); if(isNaN(from)) from=0;
+    if(from===to || Math.abs(to-from)>400){ el.textContent=to; return; }
+    var t0=null, dur=520;
+    function step(ts){
+      if(t0===null) t0=ts;
+      var k=Math.min(1,(ts-t0)/dur);
+      k = 1-Math.pow(1-k,3);
+      el.textContent = Math.round(from+(to-from)*k);
+      if(k<1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   function renderHome(){
     var L=live(), d=dueCards().length;
-    $("st-total").textContent=L.length;
-    $("st-due").textContent=d;
-    $("st-learned").textContent=L.filter(function(c){ return status(c)==="learned"; }).length;
+    countTo($("st-total"), L.length);
+    countTo($("st-due"), d);
+    countTo($("st-learned"), L.filter(function(c){ return status(c)==="learned"; }).length);
     paintNav("home");
 
     var learned=L.filter(function(c){ return status(c)==="learned"; }).length;
     var pct = L.length ? Math.round(learned/L.length*100) : 0;
     var fill=$("prog-fill"); if(fill) fill.style.width=pct+"%";
+    var fg=$("ring-fg");
+    if(fg){
+      var C=2*Math.PI*24;                       // the circle's circumference
+      fg.setAttribute("stroke-dasharray", C.toFixed(1));
+      fg.style.strokeDashoffset = C;            // start empty, then fill
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){ fg.style.strokeDashoffset = C*(1-pct/100); });
+      });
+    }
+    countTo($("ring-pc"), pct);
+    var rp=$("ring-pc");
+    if(rp) setTimeout(function(){ rp.textContent=pct+"%"; }, 560);
     var pl=$("prog-left"), pr=$("prog-right");
     if(pl) pl.innerHTML = L.length ? ("<b>"+learned+"</b> of "+L.length+" learned") : "No words yet";
     if(pr) pr.innerHTML = L.length ? ("<b>"+pct+"%</b>") : "";
@@ -1377,8 +1483,12 @@
       if(streak>0 && alive){
         var chip=document.createElement("div");
         chip.className="streak";
-        chip.textContent="🔥 "+streak+" day"+(streak===1?"":"s")+" in a row"
-          + (lastDay===today ? " · done today" : " · keep it alive");
+        var fl=document.createElement("span");
+        fl.className="fl"; fl.textContent="🔥";
+        chip.appendChild(fl);
+        chip.appendChild(document.createTextNode(
+          streak+" day"+(streak===1?"":"s")+" in a row"
+          + (lastDay===today ? " · done today" : " · keep it alive")));
         sw.appendChild(chip);
       }
     }
@@ -2801,9 +2911,16 @@
     }
     if(qi>=queue.length){
       $("c-star").style.display="none";
-      b.innerHTML='<div class="done"><b>Nothing due right now</b>'
+      var cheer = queue.length
+        ? '<div class="cheer" id="cheer"><svg viewBox="0 0 60 60">'
+          + '<circle class="ring2" cx="30" cy="30" r="25"/>'
+          + '<path class="tick" d="M18 31 l8 8 l16 -18"/></svg></div>'
+        : '';
+      b.innerHTML=cheer+'<div class="done"><b>'
+        +(queue.length?"Session finished":"Nothing due right now")+'</b>'
         +(queue.length?queue.length+" card"+(queue.length>1?"s":"")+" reviewed.":"Come back later.")
         +'</div><button class="btn" id="ahead">Review ahead anyway</button>';
+      if(queue.length) confetti($("cheer"));
       var a=$("ahead"); if(a) a.addEventListener("click", startAhead);
       return;
     }
@@ -2811,7 +2928,9 @@
     $("c-star").classList.toggle("on", !!c.star);
     $("c-star").textContent=c.star?"★":"☆";
 
-    var h='<div class="counter">Card '+(qi+1)+' of '+queue.length+'</div>';
+    var pcT = queue.length ? Math.round(qi/queue.length*100) : 0;
+    var h='<div class="counter">Card '+(qi+1)+' of '+queue.length+'</div>'
+        + '<div class="sprog"><i id="sprog-i"></i></div>';
     if(!revealed){
       h+='<div class="card" id="front">'
         +(c.cat==="noun"&&c.art?'<div class="art '+c.art+'">'+c.art+'</div>':'')
@@ -2836,6 +2955,9 @@
         +'</div>';
     }
     b.innerHTML=h;
+
+    var sp=$("sprog-i");
+    if(sp) requestAnimationFrame(function(){ sp.style.width=pcT+"%"; });
 
     var fr=$("front"), rv=$("reveal");
     if(fr) fr.addEventListener("click", doReveal);
@@ -2867,8 +2989,15 @@
     if(ak) ak.addEventListener("click", function(){ chatCtx=c; chat=[]; go("ai"); });
     b.querySelectorAll(".gr").forEach(function(btn){
       btn.addEventListener("click", function(){
-        grade(c, parseInt(btn.getAttribute("data-g"),10));
-        qi++; revealed=false; drawCard();
+        var g=parseInt(btn.getAttribute("data-g"),10);
+        var card=b.querySelector(".card");
+        grade(c, g);
+        var go=function(){ qi++; revealed=false; drawCard(); };
+        if(card && !(window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
+          card.classList.add(g===0?"no":"ok");
+          setTimeout(go, 240);
+        } else go();
       });
     });
   }
