@@ -914,7 +914,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-22 15:50";
+  var BUILD="2026-12-22 17:11";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1396,7 +1396,20 @@
   if(window.speechSynthesis) window.speechSynthesis.getVoices();
 
   /* ============ nav ============ */
-  function go(v){
+  var navBack=false, navDepth=0;  // navBack: replaying an entry. navDepth: how deep we are
+  function go(v, opts){
+    opts=opts||{};
+    if(!navBack && window.history && history.pushState){
+      var cur = history.state && history.state.v;
+      if(opts.replace || cur===undefined){
+        try{ history.replaceState({v:v, w:wordId}, ""); }catch(e){}
+      }else if(cur!==v || (v==="word" && history.state.w!==wordId)){
+        try{ history.pushState({v:v, w:wordId}, ""); navDepth++; }catch(e){}
+      }
+    }
+    return render(v);
+  }
+  function render(v){
     ["home","add","form","study","ai","vocab","word","notes","weak","setup"].forEach(function(n){
       $("s-"+n).classList.toggle("hide", n!==v);
     });
@@ -1428,7 +1441,13 @@
   }
   document.addEventListener("click", function(e){
     var b=e.target.closest("[data-go]");
-    if(b){ if(b.getAttribute("data-go")==="notes") noteId=null; go(b.getAttribute("data-go")); }
+    if(b){
+      var to=b.getAttribute("data-go");
+      if(to==="notes") noteId=null;
+      // a ‹ goes back through history so the stack does not grow
+      if(b.classList.contains("back") && navDepth>0) history.back();
+      else go(to);
+    }
   });
   on("nav-ai", "click", function(){ chatCtx=null; go("ai"); });
 
@@ -2992,12 +3011,12 @@
         var g=parseInt(btn.getAttribute("data-g"),10);
         var card=b.querySelector(".card");
         grade(c, g);
-        var go=function(){ qi++; revealed=false; drawCard(); };
+        var next=function(){ qi++; revealed=false; drawCard(); };
         if(card && !(window.matchMedia &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
           card.classList.add(g===0?"no":"ok");
-          setTimeout(go, 240);
-        } else go();
+          setTimeout(next, 240);
+        } else next();
       });
     });
   }
@@ -3788,7 +3807,17 @@
   loadLocal();
   $("lvl").value=level;
   $("f-ai").style.display = gOn()?"":"none";
-  go("home");
+  go("home", { replace:true });
+
+  window.addEventListener("popstate", function(e){
+    var st = e.state || { v:"home" };
+    navBack=true;
+    if(navDepth>0) navDepth--;
+    if(st.w) wordId=st.w;
+    render(st.v);
+    navBack=false;
+  });
+
   if(sbOn()){ doSync(); if(!cfg.model) warmUp(); } else syncNote("off");
 })();
 </script>
