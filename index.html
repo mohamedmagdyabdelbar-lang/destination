@@ -107,7 +107,7 @@
     font-size:12.5px;font-weight:650;color:var(--gold);
   }
 
-  .fbar{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+  .fbar{display:flex;align-items:center;gap:9px;margin-bottom:10px;flex-wrap:wrap}
   .fcount{font-size:11.5px;color:var(--faint)}
   .abadge{
     flex:0 0 auto;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;
@@ -186,6 +186,53 @@
   }
   .fab:active{transform:scale(.94)}
 
+
+  /* ---------- Texte ---------- */
+  .lab2{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--faint);margin:12px 0 5px}
+  .txcard{display:block;width:100%;text-align:left;background:var(--surface);
+    border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;margin-bottom:9px;color:var(--text)}
+  .txcard b{display:block;font-size:15px;font-weight:650;margin-bottom:4px}
+  .txcard .pv{font-size:12.5px;color:var(--faint);line-height:1.45;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .lvl{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;
+    padding:2px 7px;border-radius:20px;border:1px solid;margin-bottom:6px}
+  .lvl.A1{color:#4dd0e1;border-color:rgba(77,208,225,.45)}
+  .lvl.A2{color:var(--die);border-color:rgba(61,220,132,.45)}
+  .lvl.B1{color:var(--gold);border-color:rgba(255,197,61,.45)}
+  .lvl.B2{color:var(--das);border-color:rgba(255,107,107,.45)}
+
+  .rdbar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  .sent{padding:7px 9px;border-radius:9px;margin-bottom:3px;line-height:1.75;font-size:16.5px;
+    border:1px solid transparent}
+  .sent:active{background:var(--field)}
+  .sent.on{background:var(--field);border-color:var(--line)}
+  .sent.saying{background:rgba(139,124,255,.16);border-color:rgba(139,124,255,.5)}
+  .sent .w{cursor:pointer;border-radius:3px}
+  .sent .w:active{background:rgba(139,124,255,.3)}
+  .sent .sp2{display:inline-block;width:22px;text-align:center;color:var(--faint);
+    font-size:12px;margin-right:2px;vertical-align:1px}
+  .sent .tr{display:block;font-size:13.5px;color:var(--accent2);margin-top:5px;line-height:1.5}
+  .para{margin-bottom:12px}
+
+  .wpop{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;z-index:60;
+    box-shadow:0 12px 40px rgba(0,0,0,.55);animation:rise .2s ease both;max-height:52vh;overflow:auto}
+  .wpop h4{margin:0 0 3px;font-size:19px;font-weight:700}
+  .wpop .sub{font-size:13.5px;color:var(--muted);margin-bottom:9px}
+  .wpop .x{position:absolute;top:8px;right:10px;background:none;border:none;color:var(--faint);font-size:20px}
+
+  .askbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    padding:13px;margin-top:14px}
+  .askbox h3{margin:0 0 9px;font-size:13px;font-weight:650;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.05em}
+  .qbtns{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  .ansbox{margin-top:10px;font-size:14.5px;line-height:1.65}
+  .mv .row{border-left:3px solid var(--das);padding:7px 0 7px 10px;margin-bottom:9px}
+  .mv .row.ok{border-left-color:var(--die)}
+  .mv .was{color:var(--das);text-decoration:line-through;font-size:14px}
+  .mv .now{color:var(--die);font-weight:600;font-size:15px}
+  .mv .why{color:var(--muted);font-size:13px;margin-top:3px}
   /* ---------- motion ---------- */
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
@@ -238,7 +285,7 @@
   .loose.picking .chip.pick{opacity:1;background:#5b2330;border-color:#b3485f;color:#ffd9e0}
   .nav{
     position:fixed;left:0;right:0;bottom:0;z-index:40;
-    display:grid;grid-template-columns:repeat(5,1fr);
+    display:grid;grid-template-columns:repeat(6,1fr);
     background:rgba(13,14,17,.93);
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
@@ -247,7 +294,7 @@
   .nav button{
     position:relative;background:none;border:none;padding:9px 2px 10px;
     display:flex;flex-direction:column;align-items:center;gap:3px;
-    color:var(--faint);font-size:10px;font-weight:600;letter-spacing:.02em;
+    color:var(--faint);font-size:9.5px;font-weight:600;letter-spacing:0;
   }
   .nav button i{font-style:normal;font-size:17px;line-height:1}
   .nav button.on{color:var(--accent)}
@@ -549,6 +596,7 @@
     background:var(--field);border:1px solid var(--line);border-radius:20px;
     padding:6px 11px;font-size:12px;font-weight:600;color:var(--text);
   }
+  .chip.sel{background:rgba(139,124,255,.18);border-color:rgba(139,124,255,.55);color:#cfc8ff}
   .chip em{font-style:normal;color:var(--faint);font-weight:500;margin-left:3px}
   .chip.note{color:var(--faint);font-weight:500;background:none}
   .chip.add{color:var(--accent);border-color:rgba(139,149,255,.4)}
@@ -669,6 +717,9 @@
   </button>
 
   <div class="tiles">
+    <button class="tile" data-go="texte">
+      <i>📖</i><b>Texte</b><em id="t-texts">0</em>
+    </button>
     <button class="tile" data-go="notes">
       <i>✎</i><b>Notes</b><em id="t-notes">0</em>
     </button>
@@ -899,12 +950,41 @@
 
 <button class="fab" id="fab" aria-label="Add a word">+</button>
 <div id="buildstamp" style="position:fixed;left:8px;bottom:calc(66px + env(safe-area-inset-bottom,0px));font-size:9px;color:#5a6172;z-index:46;pointer-events:none"></div>
+
+<section id="s-texte" class="hide">
+  <div class="top"><button class="back" data-go="home">‹</button><h2>Texte</h2><span class="sp"></span>
+    <button class="act" id="tx-new">+ New text</button></div>
+  <div class="fbar" id="tx-filter"></div>
+  <div id="texte-body"></div>
+</section>
+
+<section id="s-text" class="hide">
+  <div class="top"><button class="back" data-go="texte">‹</button><h2 id="tx-title">Text</h2></div>
+  <div id="text-body"></div>
+</section>
+
+<section id="s-textedit" class="hide">
+  <div class="top"><button class="back" data-go="texte">‹</button><h2>Edit text</h2></div>
+  <label class="lab2">TITLE</label>
+  <input type="text" id="te-title" placeholder="Title">
+  <label class="lab2">LEVEL</label>
+  <select id="te-level">
+    <option>A1</option><option>A2</option><option>B1</option><option>B2</option>
+  </select>
+  <label class="lab2">TEXT</label>
+  <textarea id="te-body" rows="14" placeholder="Paste or write the German text"></textarea>
+  <div class="qstat" id="te-stat"></div>
+  <button class="btn pri" id="te-save">Save</button>
+  <button class="btn" id="te-del">Delete this text</button>
+</section>
+
 <nav class="nav" id="nav">
   <button data-go="home" data-tab="home"><i>⌂</i><span>Home</span></button>
   <button data-go="add" data-tab="add"><i>＋</i><span>Add</span></button>
   <button data-go="study" data-tab="study"><i>◆</i><span>Study</span><em id="nav-due" class="ndot hide"></em></button>
   <button id="nav-ai" data-tab="ai"><i>✦</i><span>Practice</span></button>
   <button data-go="vocab" data-tab="vocab"><i>▤</i><span>Words</span></button>
+  <button data-go="texte" data-tab="texte"><i>📖</i><span>Texte</span></button>
 </nav>
 
 <button class="selsave hide" id="selsave">＋ Save highlighted</button>
@@ -917,7 +997,7 @@
 
   var KEY="gvt-cards-v1", CFGKEY="gvt-config-v1", DAY=86400000;
 
-  var cards=[], errs=[], notes=[], level="A2", streak=0, lastDay="";
+  var cards=[], errs=[], notes=[], texts=[], level="A2", streak=0, lastDay="";
   // backend provided by the Supabase project; the publishable key is safe in the page
   var SB_URL="https://elyrrcpucsuoqhdhjolu.supabase.co";
   var SB_KEY="sb_publishable_-xN9OIJ9DEjVpFYfddE_Jw_qN0QepLV";
@@ -929,7 +1009,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-22 18:42";
+  var BUILD="2026-12-23 15:01";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -959,6 +1039,7 @@
         if(Array.isArray(p.cards)) cards=p.cards.filter(function(c){ return c&&typeof c.de==="string"; });
         if(Array.isArray(p.errs)) errs=p.errs.filter(function(e){ return e&&e.id&&e.type; });
         if(Array.isArray(p.notes)) notes=p.notes.filter(function(n){ return n&&n.id; });
+        if(Array.isArray(p.texts)) texts=p.texts.filter(function(t){ return t&&t.id; });
         if(typeof p.level==="string") level=p.level;
         if(typeof p.streak==="number") streak=p.streak;
         if(typeof p.lastDay==="string") lastDay=p.lastDay;
@@ -970,8 +1051,20 @@
     }catch(e){}
   }
   function saveLocal(){
-    try{ localStorage.setItem(KEY, JSON.stringify({cards:cards,errs:errs,notes:notes,level:level,streak:streak,lastDay:lastDay})); }catch(e){}
+    try{ localStorage.setItem(KEY, JSON.stringify({cards:cards,errs:errs,notes:notes,texts:texts,level:level,streak:streak,lastDay:lastDay})); }catch(e){}
   }
+
+  var SEED_TEXTS=[{"t": "Ein besonderer Tag", "b": "Mein besonderer Tag war letzten Sommer. Ich habe meinen Abschluss an der Universität gemacht. Das war ein sehr wichtiger Tag für mich. Am Morgen habe ich ein schönes Kleid angezogen und war sehr nervös, aber auch glücklich.\n\nMeine Familie ist zu meiner Uni gekommen. Meine Eltern, meine Schwester und mein bester Freund waren da. Wir haben viele Fotos zusammen gemacht. Die Zeremonie hat um elf Uhr begonnen. Der Direktor hat eine Rede gehalten und dann haben wir unsere Zeugnisse bekommen.\n\nAlle haben geklatscht und ich habe fast geweint vor Freude. Nach der Zeremonie haben wir in einem Restaurant gegessen. Wir haben Kuchen gegessen, viel gelacht und über die Zukunft gesprochen.\n\nAm Abend hat meine Familie eine kleine Party für mich organisiert. Es gab Musik und Geschenke. Ich war sehr dankbar und stolz. Diesen Tag werde ich nie vergessen, weil er ein Ende und ein Neuanfang war. Jetzt studiere ich weiter und suche einen guten Job. Aber dieser besondere Tag gibt mir immer Motivation und Kraft für mein Leben."}, {"t": "Mein Traumberuf", "b": "Mein Traumberuf ist Arzt. Ich möchte Menschen helfen und Leben retten. Schon als Kind habe ich davon geträumt, im Krankenhaus zu arbeiten. Dieser Beruf ist sehr wichtig für die Gesellschaft.\n\nUm Arzt zu werden, muss man lange studieren. Man muss Medizin an der Universität studieren. Das Studium dauert viele Jahre und ist nicht leicht. Man muss auch ein Praktikum im Krankenhaus machen. Man lernt viel über den Körper und über Krankheiten.\n\nEin Arzt hat viele Aufgaben. Er untersucht Patienten und spricht mit ihnen über ihre Probleme. Er schreibt Medikamente auf und macht manchmal Operationen. Er arbeitet oft mit anderen Ärzten und Krankenschwestern zusammen. Manchmal arbeitet ein Arzt auch nachts oder am Wochenende.\n\nDas Gehalt ist für mich nicht so wichtig. Die Leidenschaft ist viel wichtiger. Ich möchte, dass die Patienten glücklich und gesund sind. Wenn ich einem Menschen helfen kann, bin ich sehr zufrieden. Deshalb ist Arzt mein Traumberuf und mein großes Ziel im Leben."}, {"t": "Meine letzte Reise", "b": "Meine letzte Reise war im August. Ich bin mit meinem besten Freund nach Istanbul gefahren. Wir sind mit dem Zug gefahren, weil die Fahrt günstig und bequem war. Die Reise hat sechs Stunden gedauert. Wir haben in einem kleinen Hotel in der Nähe vom Zentrum übernachtet. Das Hotel war sauber und nicht teuer.\n\nAm ersten Tag haben wir die Altstadt besucht. Wir haben die Blaue Moschee gesehen und viele Fotos gemacht. Danach sind wir auf dem großen Basar spazieren gegangen. Dort haben wir Souvenirs gekauft.\n\nDas Essen war fantastisch. Wir haben Kebab, Baklava und frischen Fisch probiert. Abends haben wir in einem Café am Meer Tee getrunken.\n\nAm letzten Tag waren wir sehr müde, aber auch sehr glücklich. Das Wetter war perfekt und die Leute waren sehr freundlich. Ich habe viel gelernt und mich wirklich entspannt. Das war eine unvergessliche Reise und ich möchte nächstes Jahr wieder fahren."}, {"t": "Mein Tagesablauf", "b": "Ich stehe jeden Morgen um 6:30 Uhr auf. Zuerst putze ich meine Zähne, dusche und mache mein Bett. Danach frühstücke ich mit meiner Familie. Wir essen Brot mit Marmelade, Eier und trinken Kaffee oder Tee. Um 7:30 Uhr fahre ich mit dem Bus zur Universität. Der Unterricht beginnt um 8:15 Uhr und dauert bis 13 Uhr.\n\nIn der Mittagspause esse ich mit meinen Freunden in der Mensa. Das Essen ist günstig und lecker. Wir sprechen über unsere Kurse und haben viel Spaß. Am Nachmittag habe ich oft noch einen Deutschkurs. Ich lerne neue Wörter und mache Übungen. Mein Lehrer ist sehr freundlich und hilfsbereit.\n\nUm 16 Uhr fahre ich nach Hause. Am späten Nachmittag mache ich Sport. Ich gehe im Park joggen oder ins Fitnessstudio. Danach helfe ich meinem Vater und wir kochen zusammen Abendessen.\n\nAm Abend esse ich mit meiner Familie zu Abend, schaue eine Serie oder lese ein Buch. Gegen 22 Uhr bereite ich alles für morgen vor und gehe schlafen. Das ist mein Tagesablauf und ich mag ihn sehr."}, {"t": "Sport und Gesundheit", "b": "Sport und Gesundheit sind sehr wichtig für mein Leben. Ich möchte gesund bleiben, deshalb mache ich jeden Tag Sport.\n\nAm Morgen gehe ich dreimal pro Woche joggen. Ich jogge im Park, die Luft ist frisch und ich fühle mich gut. Manchmal gehe ich ins Fitnessstudio und trainiere dort zwei Stunden. Am Wochenende spiele ich mit meinen Freunden Fußball. Das macht viel Spaß und wir sind ein gutes Team.\n\nFür die Gesundheit ist auch das Essen wichtig. Ich esse viel Obst und Gemüse und trinke jeden Tag zwei Liter Wasser. Ich esse nicht viel Fast Food und keine Süßigkeiten. Rauchen ist sehr schlecht, ich habe noch nie geraucht. Guter Schlaf ist auch wichtig. Ich schlafe jede Nacht acht Stunden.\n\nSport hilft nicht nur dem Körper, sondern auch dem Kopf. Wenn ich Sport mache, habe ich weniger Stress und bin glücklicher. Letztes Jahr habe ich angefangen, mehr Sport zu machen, und jetzt fühle ich mich viel stärker und gesünder."}, {"t": "Meine Zukunftspläne", "b": "Ich habe viele Zukunftspläne und freue mich darauf. Im Moment lerne ich jeden Tag Deutsch, weil ich mein Niveau verbessern möchte. Ich will bald die B2-Prüfung bestehen. Danach möchte ich in Deutschland studieren. Ich werde mich an einer Universität in Berlin oder München bewerben, denn ich will Informatik studieren.\n\nIn der Zukunft möchte ich auch viel reisen. Ich will Europa entdecken und neue Kulturen kennenlernen. Außerdem möchte ich eine gute Arbeit finden. Ich werde fleißig arbeiten, um genug Geld zu verdienen und meiner Familie zu helfen.\n\nMein größter Traum ist ein glückliches Leben. Ich möchte gesund bleiben, neue Freunde finden und immer etwas Neues lernen. Ich werde nie aufgeben, auch wenn es schwierig ist. Meine Familie unterstützt mich immer und das gibt mir viel Kraft. Ich glaube fest an meine Zukunft und ich bin sicher, dass meine Träume wahr werden."}, {"t": "Meine Freizeit und Hobbys", "b": "Ich habe viele Hobbys und in meiner Freizeit mache ich immer etwas Interessantes. Mein erstes Hobby ist Lesen. Ich lese gern Bücher und Romane, besonders am Abend. Lesen hilft mir, neue Wörter zu lernen und mich zu entspannen.\n\nAußerdem höre ich sehr gern Musik. Ich höre fast jeden Tag Pop und Rap. Manchmal spiele ich auch Gitarre. Musik macht mich glücklich und gibt mir Energie.\n\nAm Wochenende spiele ich oft Fußball mit meinen Freunden im Park. Wir haben schon als Kinder zusammen gespielt. Fußball ist gut für meine Gesundheit und macht viel Spaß.\n\nAbends spiele ich manchmal Videospiele. Ich spiele online mit meinen Freunden und wir sprechen viel. Das ist sehr lustig.\n\nMeine Hobbys sind wichtig für mich, weil ich neue Leute treffe und mir nie langweilig ist. Ich liebe meine Freizeit!"}, {"t": "Meine Familie", "b": "Ich habe eine kleine und liebe Familie. Wir sind fünf Personen: meine Eltern, meine ältere Schwester, mein jüngerer Bruder und ich. Wir wohnen zusammen in einem schönen Haus in der Nähe der Stadt. Mein Vater ist 48 Jahre alt und arbeitet als Lehrer. Er unterrichtet Mathematik an einer Schule und hilft uns oft bei den Hausaufgaben. Meine Mutter ist 45 Jahre alt und arbeitet als Krankenschwester. Sie ist sehr freundlich und kocht sehr lecker. Am Wochenende kochen wir alle zusammen und essen im Wohnzimmer.\n\nMeine Schwester studiert an der Universität und wohnt manchmal im Studentenwohnheim, aber am Wochenende kommt sie immer nach Hause. Sie liest gern Bücher und spricht drei Sprachen. Mein Bruder geht noch zur Schule und spielt gern Fußball mit seinen Freunden. Letztes Jahr haben wir zusammen Urlaub am Meer gemacht. Wir haben viel gelacht, im Meer geschwommen und schöne Fotos gemacht. Meine Familie ist sehr wichtig für mich, weil sie mich immer unterstützt und gut versteht. Ohne meine Familie wäre mein Leben langweilig und traurig. Ich liebe meine Familie sehr."}, {"t": "Mein Alltag", "b": "Ich stehe jeden Morgen um 7 Uhr auf. Zuerst putze ich meine Zähne und dusche. Danach frühstücke ich mit meiner Familie. Wir essen Brot mit Käse und trinken Tee. Um 8 Uhr fahre ich mit dem Bus zur Arbeit. Die Fahrt dauert ungefähr 30 Minuten.\n\nIch arbeite von Montag bis Freitag von 8:30 bis 17 Uhr. Meine Arbeit macht Spaß, aber manchmal ist sie anstrengend. In der Mittagspause esse ich mit meinen Kollegen in der Kantine. Wir sprechen über das Wochenende und lachen viel.\n\nNach der Arbeit fahre ich nach Hause. Am Nachmittag mache ich ein bisschen Sport. Ich gehe joggen oder ins Fitnessstudio. Danach helfe ich meiner Mutter in der Küche und wir kochen zusammen.\n\nAm Abend mache ich meine Hausaufgaben und lerne Deutsch. Ich schaue deutsche Videos und lese einfache Texte. Ich möchte in Deutschland studieren, weil die Universitäten sehr gut sind. Deshalb lerne ich jeden Tag zwei Stunden. Am Wochenende gehe ich mit Freunden ins Kino oder ins Café. Das ist mein Alltag und ich bin sehr zufrieden."}, {"t": "Meine Stadt", "b": "Ich komme aus Damanhur. Damanhur liegt im Norden von Ägypten und ist die Hauptstadt von Al-Buhaira. Es ist eine alte Stadt mit einer langen Geschichte. Ich wohne hier seit meiner Geburt und ich liebe meine Stadt sehr.\n\nDie Menschen in Damanhur sind sehr freundlich und hilfsbereit. In der Innenstadt gibt es viele Märkte und kleine Geschäfte. Dort kann man frisches Obst, Gemüse und Kleidung kaufen. Es gibt auch viele Cafés, wo die Leute Tee trinken und lange sprechen.\n\nDer Verkehr in Damanhur ist manchmal laut und voll. Viele Leute fahren mit dem Bus, Taxi oder Tuk-Tuk. Ich fahre oft mit dem Fahrrad, das ist billiger und schneller.\n\nAm liebsten mag ich die Ruhe am Abend und die Parks. Im Park kann man spazieren gehen und die Kinder können dort spielen. Meine Familie und ich gehen am Wochenende oft dorthin.\n\nIn der Zukunft wünsche ich mir mehr Parks, bessere Straßen und mehr Arbeitsplätze für junge Leute. Ich hoffe, dass Damanhur noch schöner und moderner wird, aber seine Tradition behält."}, {"t": "Meine Wohnung", "b": "Ich wohne in einer kleinen, aber sehr schönen Wohnung im dritten Stock. Die Wohnung hat zwei Zimmer, eine Küche und ein Bad: ein Wohnzimmer und ein Schlafzimmer. Das Wohnzimmer ist hell und modern. Es gibt ein großes graues Sofa, einen Holztisch und einen Fernseher. Die Wände sind weiß und an der Wand hängen viele Bilder.\n\nMein Schlafzimmer ist gemütlich. Dort habe ich ein Doppelbett, einen Schrank und einen Schreibtisch. Ich schlafe dort sehr gut und lerne auch am Schreibtisch Deutsch.\n\nDie Küche ist nicht sehr groß, aber praktisch. Sie ist gelb und weiß. Ich habe einen Kühlschrank, einen Herd und viele Schränke. Ich koche jeden Tag, weil ich gern frisch koche.\n\nDas Badezimmer ist sauber und hat eine Dusche. Außerdem habe ich einen kleinen Balkon mit Blumen. Ich sitze dort gern und trinke Kaffee.\n\nMeine Nachbarschaft ist ruhig und freundlich. In der Nähe gibt es einen Supermarkt und einen Park. Ich fühle mich in meiner Wohnung sehr wohl und glücklich. Das ist mein Lieblingsort. Ich möchte lange hier bleiben."}];
+  function newText(o){
+    o=o||{};
+    return {
+      id:o.id||("t_"+uid()), kind:"text",
+      title:o.title||"Untitled", level:o.level||"A2", body:o.body||"",
+      tr:o.tr||{},                       // sentence -> English, cached so it is asked once
+      ts:o.ts||Date.now(), upd:o.upd||Date.now(), deleted:!!o.deleted
+    };
+  }
+  function liveTexts(){ return texts.filter(function(t){ return !t.deleted; }); }
 
   function newNote(o){
     return {
@@ -1211,6 +1304,16 @@
             }else if(mineN.upd>rn.upd){ toPush.push(mineN); }
             return;
           }
+          if(d.kind==="text"){                      // a reading text
+            var rt=newText(d); rt.upd=row.updated_at||rt.upd;
+            var mineT=texts.filter(function(x){ return x.id===rt.id; })[0];
+            if(!mineT){ texts.push(rt); changed=true; }
+            else if(rt.upd>mineT.upd){
+              for(var kt in rt) if(Object.prototype.hasOwnProperty.call(rt,kt)) mineT[kt]=rt[kt];
+              changed=true;
+            }else if(mineT.upd>rt.upd){ toPush.push(mineT); }
+            return;
+          }
           if(d.kind==="err"){                       // a logged mistake
             var re=newErr(d); re.upd=row.updated_at||re.upd;
             if(!errById[re.id]){ errs.push(re); errById[re.id]=re; changed=true; }
@@ -1232,6 +1335,7 @@
         cards.forEach(function(c){ if(!remoteIds[c.id]) toPush.push(c); });
         errs.forEach(function(e){ if(!remoteIds[e.id]) toPush.push(e); });
         notes.forEach(function(n){ if(!remoteIds[n.id]) toPush.push(n); });
+        texts.forEach(function(t){ if(!remoteIds[t.id]) toPush.push(t); });
         if(errs.length>300) errs=errs.slice(-300);
 
         if(!toPush.length){
@@ -1425,12 +1529,13 @@
     return render(v);
   }
   function render(v){
-    ["home","add","form","study","ai","vocab","word","notes","weak","setup"].forEach(function(n){
+    ["home","add","form","study","ai","vocab","word","notes","weak","setup","texte","text","textedit"].forEach(function(n){
       $("s-"+n).classList.toggle("hide", n!==v);
     });
     window.scrollTo(0,0);
     var fb=$("fab");
-    if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study");
+    if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study"
+                                   || v==="text" || v==="textedit");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
     if(v==="add") warmUp();
@@ -1440,12 +1545,16 @@
     if(v==="notes") renderNotes();
     if(v==="weak") renderWeak();
     if(v==="setup") renderSetup();
+    if(v==="texte") renderTexte();
+    if(v==="text") renderText();
+    if(v!=="text") stopSay();                 // leaving the page stops the audio
     paintNav(v);
   }
 
   // the form belongs to Add; Weak spots and Settings hang off Home
   var NAVOF={ home:"home", add:"add", form:"add", study:"study", ai:"ai",
-              vocab:"vocab", word:"vocab", notes:"home", weak:"home", setup:"home" };
+              vocab:"vocab", word:"vocab", notes:"home", weak:"home", setup:"home",
+              texte:"texte", text:"texte", textedit:"texte" };
   function paintNav(v){
     var tab=NAVOF[v]||"";
     document.querySelectorAll(".nav button").forEach(function(b){
@@ -1527,6 +1636,7 @@
       }
     }
 
+    var tt=$("t-texts"); if(tt) tt.textContent=liveTexts().length||"";
     var tn=$("t-notes"); if(tn) tn.textContent=liveNotes().length||"";
     var tw=$("t-weak");  if(tw) tw.textContent=errs.length||"";
 
@@ -2050,6 +2160,440 @@
       (x.synonyms&&x.synonyms.length) || (x.opposites&&x.opposites.length) ||
       (x.contexts&&x.contexts.length) || (x.verb&&x.verb.praesens));
   }
+
+  /* ============ Texte ============ */
+  var textId=null, txLevel="all", openSent=-1;
+
+  // the seeded texts arrive once; after that they are yours to edit or delete
+  function seedTexts(){
+    try{ if(localStorage.getItem("gvt-seeded")==="1") return; }catch(e){}
+    if(texts.length){ try{ localStorage.setItem("gvt-seeded","1"); }catch(e){} return; }
+    SEED_TEXTS.forEach(function(t){
+      texts.push(newText({ title:t.t, level:"A2", body:t.b }));
+    });
+    try{ localStorage.setItem("gvt-seeded","1"); }catch(e){}
+    save();
+  }
+
+  // split on sentence ends. abbreviations keep their dots by hiding them first.
+  var ABBR=/\b(z\.\s?B|d\.\s?h|u\.\s?a|u\.\s?s\.\s?w|bzw|usw|usf|etc|ggf|evtl|ca|Dr|Prof|Hr|Fr|Nr|Abb|Bsp|inkl|exkl|max|min|Mio|Mrd|Str|Jh|Nr)\./gi;
+  var DOT="\u0001";
+  function splitSentences(body){
+    var out=[];
+    String(body||"").split(/\n\s*\n/).forEach(function(para){
+      var p=norm(para); if(!p) return;
+      p = p.replace(ABBR, function(m){ return m.split(".").join(DOT); });
+      var parts = p.match(/[^.!?]+[.!?]+(?:["'\u2019\u201d)\]]*)(?=\s|$)|[^.!?]+$/g) || [p];
+      var here=[];
+      parts.forEach(function(raw){
+        var t=raw.split(DOT).join(".").trim();
+        if(t) here.push({ t:t, br:false });
+      });
+      if(here.length){ here[here.length-1].br=true; out=out.concat(here); }
+    });
+    return out;
+  }
+
+  function renderTexte(){
+    var all=liveTexts();
+    var fb=$("tx-filter");
+    fb.innerHTML="";
+    ["all","A1","A2","B1","B2"].forEach(function(l){
+      var n = l==="all" ? all.length : all.filter(function(t){ return t.level===l; }).length;
+      if(l!=="all" && !n) return;
+      var b=document.createElement("button");
+      b.className="chip"+(txLevel===l?" sel":"");
+      b.textContent = (l==="all"?"All":l)+" "+n;
+      b.addEventListener("click", function(){ txLevel=l; renderTexte(); });
+      fb.appendChild(b);
+    });
+
+    var list = txLevel==="all" ? all : all.filter(function(t){ return t.level===txLevel; });
+    list.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
+
+    var b=$("texte-body");
+    b.innerHTML="";
+    if(!list.length){
+      var d=document.createElement("div");
+      d.className="done";
+      d.innerHTML="<b>No texts yet</b>Press “+ New text” to add one.";
+      b.appendChild(d); return;
+    }
+    list.forEach(function(t){
+      var card=document.createElement("button");
+      card.className="txcard";
+      var lv=document.createElement("span");
+      lv.className="lvl "+(t.level||"A2"); lv.textContent=t.level||"A2";
+      card.appendChild(lv);
+      var ti=document.createElement("b"); ti.textContent=t.title; card.appendChild(ti);
+      var pv=document.createElement("div"); pv.className="pv";
+      pv.textContent=norm(t.body).slice(0,150);
+      card.appendChild(pv);
+      card.addEventListener("click", function(){ openText(t.id); });
+      b.appendChild(card);
+    });
+  }
+
+
+  /* ---- reading view ---- */
+  function renderText(){
+    var t=textById(textId);
+    var b=$("text-body");
+    b.innerHTML="";
+    if(!t){ $("tx-title").textContent="Text"; b.textContent="This text is gone."; return; }
+    $("tx-title").textContent=t.title;
+
+    var sents=splitSentences(t.body);
+
+    var bar=document.createElement("div");
+    bar.className="rdbar";
+    bar.appendChild(mkBtn("▶ Play", function(){ speakSeq(sents,1); }));
+    bar.appendChild(mkBtn("🐢 Slow", function(){ speakSeq(sents,0.65); }));
+    bar.appendChild(mkBtn("■ Stop", stopSay));
+    bar.appendChild(mkBtn("✎ Edit", function(){ editText(t.id); }));
+    b.appendChild(bar);
+
+    var lv=document.createElement("span");
+    lv.className="lvl "+(t.level||"A2"); lv.textContent=t.level||"A2";
+    b.appendChild(lv);
+
+    var para=document.createElement("div"); para.className="para";
+    sents.forEach(function(sn, i){
+      var row=document.createElement("div");
+      row.className="sent"+(openSent===i?" on":"");
+      row.id="sent-"+i;
+
+      var sp=document.createElement("span");
+      sp.className="sp2"; sp.textContent="▶"; sp.title="Hear this sentence";
+      sp.addEventListener("click", function(ev){
+        ev.stopPropagation(); stopSay();
+        row.classList.add("saying");
+        sayOne(sn.t, 1, function(){ row.classList.remove("saying"); });
+      });
+      row.appendChild(sp);
+
+      // every word is tappable; punctuation stays outside the tap target
+      sn.t.split(/(\s+)/).forEach(function(chunk){
+        if(/^\s+$/.test(chunk)){ row.appendChild(document.createTextNode(chunk)); return; }
+        var m=chunk.match(/^([^\wÄÖÜäöüß]*)(.*?)([^\wÄÖÜäöüß]*)$/);
+        var pre=m?m[1]:"", core=m?m[2]:chunk, post=m?m[3]:"";
+        if(pre) row.appendChild(document.createTextNode(pre));
+        if(core){
+          var w=document.createElement("span");
+          w.className="w"; w.textContent=core;
+          w.addEventListener("click", function(ev){ ev.stopPropagation(); wordPop(core); });
+          row.appendChild(w);
+        }
+        if(post) row.appendChild(document.createTextNode(post));
+      });
+
+      if(t.tr && t.tr[sn.t]){
+        var tr=document.createElement("span");
+        tr.className="tr"; tr.textContent=t.tr[sn.t];
+        row.appendChild(tr);
+      }
+
+      // tapping the line asks for the English, once, then remembers it
+      row.addEventListener("click", function(){
+        if(t.tr && t.tr[sn.t]){
+          delete t.tr[sn.t]; touchText(t); save(); renderText(); return;
+        }
+        if(!gOn()){ toast(signedIn()?"Choose a model in Settings":"Sign in from Settings"); return; }
+        var busy=document.createElement("span");
+        busy.className="tr"; busy.textContent="…";
+        row.appendChild(busy);
+        gJson('Translate this German sentence into natural English. '
+            + 'Reply with ONLY this JSON object: {"en":"the translation"}\n\n'+sn.t)
+          .then(function(r){
+            var en=(r&&typeof r.en==="string")?r.en.trim():"";
+            if(!en) throw new Error("no translation");
+            t.tr=t.tr||{}; t.tr[sn.t]=en; touchText(t); save(); renderText();
+          })
+          .catch(function(e){ busy.textContent=gErr(e); });
+      });
+
+      para.appendChild(row);
+      if(sn.br){ b.appendChild(para); para=document.createElement("div"); para.className="para"; }
+    });
+    if(para.childNodes.length) b.appendChild(para);
+
+    b.appendChild(askPanel(t));
+  }
+
+  function mkBtn(label, fn){
+    var b=document.createElement("button");
+    b.className="act"; b.textContent=label;
+    b.addEventListener("click", fn);
+    return b;
+  }
+  function touchText(t){ t.upd=Date.now(); }
+
+  /* ---- tap a word ---- */
+  function wordPop(word){
+    var w=word.trim(); if(!w) return;
+    document.querySelectorAll(".wpop").forEach(function(x){ x.remove(); });
+    var box=document.createElement("div");
+    box.className="wpop";
+    var x=document.createElement("button");
+    x.className="x"; x.textContent="✕";
+    x.addEventListener("click", function(){ box.remove(); });
+    box.appendChild(x);
+    var h=document.createElement("h4"); h.textContent=w; box.appendChild(h);
+    var sub=document.createElement("div"); sub.className="sub"; sub.textContent="Looking it up…";
+    box.appendChild(sub);
+    document.body.appendChild(box);
+
+    var have=live().filter(function(c){ return fold(c.de)===fold(w); })[0];
+    if(have){ fillPop(box,h,sub,have,true); return; }
+
+    if(!gOn()){ sub.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
+    gJson(fullPrompt(w))
+      .then(function(r){ fillPop(box,h,sub,cardFromFull(r,w),false); })
+      .catch(function(e){ sub.textContent=gErr(e); });
+  }
+
+  function fillPop(box,h,sub,c,saved){
+    h.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
+    var bits=[];
+    if(c.en) bits.push(c.en);
+    if(c.cat==="noun"&&c.pl) bits.push("Plural: "+c.pl);
+    if(c.cat==="verb"&&c.conj) bits.push(c.conj);
+    sub.textContent=bits.join(" · ") || "no meaning found";
+
+    if(c.ex){
+      var ex=document.createElement("div");
+      ex.style.cssText="font-size:14px;margin-bottom:10px;line-height:1.5";
+      ex.textContent=c.ex;
+      box.appendChild(ex);
+    }
+    var row=document.createElement("div");
+    row.className="rdbar";
+    row.appendChild(mkBtn("🔊 Hear it", function(){
+      sayOne((c.cat==="noun"&&c.art?c.art+" ":"")+c.de, 1);
+    }));
+    if(saved){
+      var n=document.createElement("button");
+      n.className="act done"; n.textContent="✓ Already in your cards"; n.disabled=true;
+      row.appendChild(n);
+    }else{
+      row.appendChild(mkBtn("+ Add to flashcards", function(){
+        if(live().filter(function(x){ return fold(x.de)===fold(c.de); })[0]){
+          toast(c.de+" is already saved"); box.remove(); return;
+        }
+        cards.unshift(c); save(); toast("Added "+c.de);
+        box.remove(); paintNav("text");
+      }));
+    }
+    box.appendChild(row);
+  }
+
+
+  /* ---- Ask AI about this text ---- */
+  function askPanel(t){
+    var box=document.createElement("div");
+    box.className="askbox";
+    var h=document.createElement("h3"); h.textContent="Ask AI about this text";
+    box.appendChild(h);
+
+    var out=document.createElement("div");
+    out.className="ansbox";
+
+    var quick=document.createElement("div");
+    quick.className="qbtns";
+    [["Explain the grammar",
+      "Explain the grammar of this text for an A2 learner. Pick the 5 most useful points. "
+      +"For each: the rule in one line, then one example taken from the text."],
+     ["Translate everything",
+      "Translate the whole text into natural English. Keep the paragraphs."],
+     ["Make it B1 level",
+      "Rewrite this text at B1 level: richer vocabulary, subordinate clauses, connectors. "
+      +"Keep the same content and length. Then list the 6 upgrades you made, each as "
+      +"A2 word or phrase — B1 replacement."],
+     ["Quiz me (5 questions)",
+      "Write 5 comprehension questions in German about this text, numbered 1 to 5. "
+      +"Do NOT give the answers. After the questions add one line: Antworten? Frag mich."]
+    ].forEach(function(pair){
+      quick.appendChild(mkBtn(pair[0], function(){ runAsk(t, pair[1], out); }));
+    });
+    box.appendChild(quick);
+
+    var ta=document.createElement("textarea");
+    ta.rows=2; ta.placeholder="Ask anything about this text…";
+    box.appendChild(ta);
+    var go=mkBtn("Ask", function(){
+      var q=norm(ta.value); if(!q){ ta.focus(); return; }
+      runAsk(t, q, out);
+    });
+    go.className="btn pri"; go.style.marginTop="8px";
+    box.appendChild(go);
+    box.appendChild(out);
+
+    /* ---- my own version ---- */
+    var h2=document.createElement("h3");
+    h2.textContent="My version"; h2.style.marginTop="18px";
+    box.appendChild(h2);
+    var hint=document.createElement("div");
+    hint.style.cssText="font-size:12.5px;color:var(--faint);margin-bottom:8px";
+    hint.textContent="Write the same kind of text about your own life. You get every mistake back with the fix and the reason.";
+    box.appendChild(hint);
+    var mv=document.createElement("textarea");
+    mv.rows=6; mv.placeholder="Schreibe deinen eigenen Text auf Deutsch…";
+    box.appendChild(mv);
+    var mvOut=document.createElement("div");
+    mvOut.className="ansbox mv";
+    var mvGo=mkBtn("Correct my text", function(){ gradeMyVersion(t, norm(mv.value), mvOut, mvGo); });
+    mvGo.className="btn pri"; mvGo.style.marginTop="8px";
+    box.appendChild(mvGo);
+    box.appendChild(mvOut);
+    return box;
+  }
+
+  function runAsk(t, question, out){
+    if(!gOn()){ out.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
+    out.textContent="Thinking…";
+    var prompt =
+      "You are a German tutor. The learner is at level "+(t.level||"A2")+".\n"
+      + "Answer in English unless the learner asks for German.\n"
+      + "Lay the answer out one item per line. Keep it under 220 words.\n\n"
+      + "TEXT (title: "+t.title+"):\n"+t.body+"\n\n"
+      + "TASK: "+question+"\n\n"
+      + 'Reply with ONLY this JSON object: {"answer":"your answer, \\n between lines"}';
+    gJson(prompt)
+      .then(function(r){
+        var a=(r&&typeof r.answer==="string")?r.answer:"";
+        if(!a) throw new Error("empty answer");
+        out.innerHTML="";
+        setBody(out, a);
+      })
+      .catch(function(e){ out.textContent=gErr(e); });
+  }
+
+  function gradeMyVersion(t, mine, out, btn){
+    if(!mine){ out.textContent="Write something first."; return; }
+    if(!gOn()){ out.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
+    btn.disabled=true; btn.textContent="Checking…";
+    out.textContent="";
+    var prompt =
+      "You are a German teacher marking a learner's writing at level "+(t.level||"A2")+".\n"
+      + "Find every real mistake: grammar, case, gender, word order, spelling, word choice.\n"
+      + "Do NOT invent mistakes. If a sentence is correct, leave it out.\n"
+      + "The reason must be short and in plain English, under 15 words.\n\n"
+      + "THEIR TEXT:\n"+mine+"\n\n"
+      + 'Reply with ONLY this JSON object:\n'
+      + '{"corrected":"the whole text rewritten correctly",'
+      + '"items":[{"was":"their words","now":"the fix","why":"short reason"}]}';
+    gJson(prompt)
+      .then(function(r){
+        out.innerHTML="";
+        var items=(r&&Array.isArray(r.items))?r.items:[];
+        var head=document.createElement("div");
+        head.style.cssText="font-size:13px;color:var(--muted);margin-bottom:10px";
+        head.textContent = items.length
+          ? items.length+" thing"+(items.length===1?"":"s")+" to fix"
+          : "No mistakes found.";
+        out.appendChild(head);
+        items.forEach(function(it){
+          var row=document.createElement("div"); row.className="row";
+          var a=document.createElement("div"); a.className="was"; a.textContent=it.was||"";
+          var b=document.createElement("div"); b.className="now"; b.textContent=it.now||"";
+          var c=document.createElement("div"); c.className="why"; c.textContent=it.why||"";
+          row.appendChild(a); row.appendChild(b); if(it.why) row.appendChild(c);
+          out.appendChild(row);
+        });
+        if(r && typeof r.corrected==="string" && r.corrected.trim()){
+          var h=document.createElement("div");
+          h.style.cssText="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);margin:14px 0 6px";
+          h.textContent="Your text, corrected";
+          out.appendChild(h);
+          var full=document.createElement("div");
+          full.style.cssText="font-size:15px;line-height:1.7;white-space:pre-wrap";
+          full.textContent=r.corrected.trim();
+          out.appendChild(full);
+          var save2=mkBtn("Save as a new text", function(){
+            var nt=newText({ title:t.title+" — my version", level:t.level, body:r.corrected.trim() });
+            texts.push(nt); save(); toast("Saved"); openText(nt.id);
+          });
+          save2.style.marginTop="10px";
+          out.appendChild(save2);
+        }
+      })
+      .catch(function(e){ out.textContent=gErr(e); })
+      .then(function(){ btn.disabled=false; btn.textContent="Correct my text"; });
+  }
+
+  /* ---- new / edit / delete ---- */
+  function editText(id){
+    textId = id || null;
+    var t = id ? textById(id) : null;
+    $("te-title").value = t ? t.title : "";
+    $("te-level").value = t ? (t.level||"A2") : (level||"A2");
+    $("te-body").value  = t ? t.body : "";
+    $("te-stat").textContent="";
+    $("te-del").classList.toggle("hide", !t);
+    go("textedit");
+  }
+  function saveTextEdit(){
+    var title=norm($("te-title").value) || "Untitled";
+    var lvl=$("te-level").value;
+    var body=$("te-body").value.trim();
+    if(!body){ $("te-stat").className="qstat err"; $("te-stat").textContent="The text is empty."; return; }
+    var t=textId?textById(textId):null;
+    if(t){
+      if(t.body!==body) t.tr={};          // the sentences changed, so drop stale translations
+      t.title=title; t.level=lvl; t.body=body; touchText(t);
+    }else{
+      t=newText({ title:title, level:lvl, body:body });
+      texts.push(t); textId=t.id;
+    }
+    save(); toast("Saved"); openText(t.id);
+  }
+  function deleteText(){
+    var t=textId?textById(textId):null; if(!t) return;
+    var b=$("te-del");
+    if(b.dataset.sure!=="1"){
+      b.dataset.sure="1"; b.textContent="Delete “"+t.title+"” — tap again";
+      return;
+    }
+    t.deleted=true; touchText(t); save();
+    b.dataset.sure="0"; b.textContent="Delete this text";
+    toast("Deleted"); textId=null; go("texte");
+  }
+
+  function textById(id){ return texts.filter(function(t){ return t.id===id; })[0]; }
+  function openText(id){ textId=id; openSent=-1; go("text"); }
+
+  /* ---- speech: normal and slow, whole text or one sentence ---- */
+  var sayTimer=null;
+  function stopSay(){
+    try{ speechSynthesis.cancel(); }catch(e){}
+    if(sayTimer){ clearTimeout(sayTimer); sayTimer=null; }
+    document.querySelectorAll(".sent.saying").forEach(function(el){ el.classList.remove("saying"); });
+  }
+  function sayOne(text, rate, onEnd){
+    try{
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang="de-DE"; u.rate=rate;
+      var v=(speechSynthesis.getVoices()||[]).filter(function(x){ return /^de/i.test(x.lang); })[0];
+      if(v) u.voice=v;
+      if(onEnd) u.onend=onEnd;
+      speechSynthesis.speak(u);
+    }catch(e){ if(onEnd) onEnd(); }
+  }
+  function speakSeq(sents, rate){
+    stopSay();
+    var i=0;
+    (function step(){
+      if(i>=sents.length) return;
+      var el=document.getElementById("sent-"+i);
+      document.querySelectorAll(".sent.saying").forEach(function(x){ x.classList.remove("saying"); });
+      if(el){ el.classList.add("saying"); el.scrollIntoView({block:"center", behavior:"smooth"}); }
+      sayOne(sents[i].t, rate, function(){
+        if(el) el.classList.remove("saying");
+        i++; sayTimer=setTimeout(step, 180);
+      });
+    })();
+  }
+
   function byId(id){ return cards.filter(function(x){ return x.id===id; })[0]; }
   // the deep dive, fetched after the card is already on screen
   function exploreLater(id){
@@ -2683,6 +3227,9 @@
   }
 
   on("n-go", "click", addNote);
+  on("tx-new", "click", function(){ editText(null); });
+  on("te-save", "click", saveTextEdit);
+  on("te-del",  "click", deleteText);
   // repeat each call, because a single sample hides how much the latency swings
   on("g-speed", "click", function(){
     var out=$("g-speedout"), b=$("g-speed");
@@ -3822,6 +4369,7 @@
   loadLocal();
   $("lvl").value=level;
   $("f-ai").style.display = gOn()?"":"none";
+  seedTexts();
   go("home", { replace:true });
 
   window.addEventListener("scroll", function(){
