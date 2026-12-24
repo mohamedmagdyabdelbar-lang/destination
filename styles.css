@@ -1,6 +1,6 @@
 :root{
     --bg:#0b0d13; --surface:#151823; --field:#1c2030; --line:#2a2f42;
-    --text:#edeff5; --muted:#8a92a8; --faint:#5a6179;
+    --text:#edeff5; --muted:#8a92a8; --faint:#828a9e; --dim:#5a6179;
     --der:#4d9bff; --das:#ff6b6b; --die:#3ddc84;
     --accent:#8b7cff; --accent2:#4dd0e1; --gold:#ffc53d;
     --r:13px;
@@ -611,7 +611,7 @@
   .act.done{color:var(--die);border-color:rgba(61,220,132,.4)}
 
   .dots{display:inline-flex;gap:4px;align-items:center;height:18px}
-  .dots i{width:6px;height:6px;border-radius:50%;background:var(--faint);animation:bl 1.3s infinite}
+  .dots i{width:6px;height:6px;border-radius:50%;background:var(--dim);animation:bl 1.3s infinite}
   .dots i:nth-child(2){animation-delay:.18s}
   .dots i:nth-child(3){animation-delay:.36s}
   @keyframes bl{0%,60%,100%{opacity:.25}30%{opacity:1}}
