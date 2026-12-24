@@ -234,11 +234,12 @@
   .mv .now{color:var(--die);font-weight:600;font-size:15px}
   .mv .why{color:var(--muted);font-size:13px;margin-top:3px}
 
-  .sent .w.hl{border-radius:4px;padding:1px 2px;box-shadow:inset 0 -0.62em 0 0 var(--hlc)}
-  .sent .w.hl.y{--hlc:rgba(245,200,76,.42)}
-  .sent .w.hl.g{--hlc:rgba(77,208,154,.42)}
-  .sent .w.hl.b{--hlc:rgba(90,169,255,.42)}
-  .sent .w.hl.p{--hlc:rgba(255,122,168,.42)}
+  /* a plain background: inset shadows do not render reliably on inline spans */
+  .sent .w.hl{border-radius:4px;padding:1px 3px;color:#0b0d13;font-weight:600}
+  .sent .w.hl.y{background:#f5c84c}
+  .sent .w.hl.g{background:#5fdcae}
+  .sent .w.hl.b{background:#7ab8ff}
+  .sent .w.hl.p{background:#ff9ec0}
   .hlbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;
     padding:9px 11px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
   .sw{width:28px;height:28px;border-radius:50%;border:2px solid transparent;padding:0}
@@ -247,7 +248,11 @@
   .sw.e{background:var(--field);color:var(--faint);font-size:14px}
   .sw.on{border-color:#fff}
   .hlnote{font-size:12px;color:var(--faint);flex:1;min-width:120px}
-  .marking .sent .w{box-shadow:inset 0 -1px 0 0 rgba(255,255,255,.14)}
+  /* while marking, show what can be tapped */
+  .marking .sent .w{border-bottom:1px dashed rgba(255,255,255,.25)}
+  .marking .sent .w.hl{border-bottom-color:transparent}
+  .sw.on{border-color:#fff;transform:scale(1.12)}
+  .sw{transition:transform .12s ease}
   /* ---------- motion ---------- */
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
@@ -1027,7 +1032,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-24 22:47";
+  var BUILD="2026-12-24 22:55";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1571,7 +1576,7 @@
     if(v==="setup") renderSetup();
     if(v==="texte") renderTexte();
     if(v==="text") renderText();
-    if(v!=="text"){ stopSay(); marking=false; }   // leaving stops audio and marking
+    if(v!=="text"){ stopSay(); marking=false; document.body.classList.remove("marking"); }
     paintNav(v);
 
     curKey=key;
@@ -2274,6 +2279,7 @@
     if(!t){ $("tx-title").textContent="Text"; b.textContent="This text is gone."; return; }
     $("tx-title").textContent=t.title;
 
+    document.body.classList.toggle("marking", marking);
     var sents=splitSentences(t.body);
 
     var bar=document.createElement("div");
@@ -2303,8 +2309,10 @@
       hbar.appendChild(er);
       var nt=document.createElement("div");
       nt.className="hlnote";
-      nt.textContent = hlColour==="x" ? "Tap a word to clear its colour."
-                                      : "Tap any word to mark it.";
+      nt.textContent = hlColour==="x"
+        ? "Eraser on — tap a marked word to clear it."
+        : (COLNAME[hlColour]||"Yellow").replace(/^./,function(a){ return a.toUpperCase(); })
+          + " is on — just tap words. Change colour only if you want to.";
       hbar.appendChild(nt);
       b.appendChild(hbar);
     }
@@ -2347,8 +2355,8 @@
           ev.stopPropagation();
           if(!marking){ wordPop(core); return; }
           t.hl=t.hl||{};
-          if(hlColour==="x" || t.hl[key]===hlColour) delete t.hl[key];
-          else t.hl[key]=hlColour;
+          if(hlColour==="x" || t.hl[key]===hlColour){ delete t.hl[key]; toast("cleared "+core); }
+          else { t.hl[key]=hlColour; toast("marked "+core); }
           touchText(t); save(); renderText();
         });
         row.appendChild(w);
@@ -2516,9 +2524,8 @@
     order.forEach(function(o){
       var ch=document.createElement("button");
       ch.className="chip";
-      ch.style.boxShadow="inset 0 -0.62em 0 0 "
-        + ({y:"rgba(245,200,76,.42)",g:"rgba(77,208,154,.42)",
-            b:"rgba(90,169,255,.42)",p:"rgba(255,122,168,.42)"}[o.col]||"transparent");
+      var bg={y:"#f5c84c",g:"#5fdcae",b:"#7ab8ff",p:"#ff9ec0"}[o.col];
+      if(bg){ ch.style.background=bg; ch.style.color="#0b0d13"; ch.style.borderColor="transparent"; }
       ch.textContent=o.word;
       var known=live().filter(function(c){ return fold(c.de)===fold(o.word); })[0];
       if(known){ var em=document.createElement("em"); em.textContent="✓"; ch.appendChild(em); }
