@@ -1012,7 +1012,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-24 22:33";
+  var BUILD="2026-12-24 22:35";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2367,16 +2367,33 @@
     document.body.appendChild(box);
 
     var have=live().filter(function(c){ return fold(c.de)===fold(w); })[0];
-    if(have){ fillPop(box,h,sub,have,true); return; }
+    if(have){ fillPop(box,h,sub,have,true,""); return; }
 
     if(!gOn()){ sub.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
     gJson(fullPrompt(w))
-      .then(function(r){ fillPop(box,h,sub,cardFromFull(r,w),false); })
+      .then(function(r){
+        var c=cardFromFull(r,w);
+        var form = (r && typeof r.form==="string") ? norm(r.form) : "";
+        // the dictionary form may already be in the deck even though the tapped form is not
+        var saved=live().filter(function(x){ return fold(x.de)===fold(c.de); })[0];
+        fillPop(box,h,sub, saved||c, !!saved, form, w);
+      })
       .catch(function(e){ sub.textContent=gErr(e); });
   }
 
-  function fillPop(box,h,sub,c,saved){
+  function fillPop(box,h,sub,c,saved,form,asked){
     h.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
+
+    // say plainly which word you tapped and how it relates, so a wrong answer is obvious
+    if(asked && fold(asked)!==fold(c.de)){
+      var fl=document.createElement("div");
+      fl.style.cssText="font-size:12.5px;color:var(--gold);margin:-2px 0 7px;line-height:1.45";
+      fl.textContent = "you tapped “"+asked+"”"
+        + (form && !/not recognised/i.test(form) ? " — "+form : "");
+      if(/not recognised/i.test(form)) fl.textContent += " — not recognised";
+      h.insertAdjacentElement("afterend", fl);
+    }
+
     var bits=[];
     if(c.en) bits.push(c.en);
     if(c.cat==="noun"&&c.pl) bits.push("Plural: "+c.pl);
@@ -2666,11 +2683,20 @@
       + '"prep":"preposition and case it governs, e.g. auf + Akkusativ — empty if none",'
       + '"pattern":"grammatical structure — expressions only",'
       + '"ex":"one natural German example sentence at level '+level+'",'
-      + '"exEn":"English translation of that sentence"}\n\n'
+      + '"exEn":"English translation of that sentence","form":"what form the given word is, if it is not the dictionary form"}\n\n'
       + 'Every capitalised single German word is a noun: give cat "noun" and its article. '
       + '"en" is at most 4 words. "ex" is a German sentence with no English inside it, '
-      + 'and "exEn" is its translation. Correct misspellings in "de". '
-      + 'Separable verbs keep their prefix.';
+      + 'and "exEn" is its translation. Correct a clear misspelling in "de". '
+      + 'Separable verbs keep their prefix.\n\n'
+      + 'INFLECTED FORMS. The word may be conjugated or declined. Put its DICTIONARY form in '
+      + '"de" — the infinitive for a verb, the nominative singular for a noun — and describe '
+      + 'the form you were given in "form", in under six words, e.g. "Partizip II of anziehen" '
+      + 'or "dative plural of das Kind". Leave "form" empty if the word is already the '
+      + 'dictionary form.\n\n'
+      + 'NEVER SUBSTITUTE A DIFFERENT WORD. "de" must be the dictionary form of the word you '
+      + 'were given, not of a word that merely looks or sounds similar. angezogen is anziehen, '
+      + 'never umziehen or ziehen. If you cannot identify the word, put it in "de" unchanged '
+      + 'and write "not recognised" in "form".';
   }
   function qStat(m,err){
     var s=$("q-stat"); if(!s) return;
