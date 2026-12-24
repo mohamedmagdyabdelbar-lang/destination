@@ -233,6 +233,21 @@
   .mv .was{color:var(--das);text-decoration:line-through;font-size:14px}
   .mv .now{color:var(--die);font-weight:600;font-size:15px}
   .mv .why{color:var(--muted);font-size:13px;margin-top:3px}
+
+  .sent .w.hl{border-radius:4px;padding:1px 2px;box-shadow:inset 0 -0.62em 0 0 var(--hlc)}
+  .sent .w.hl.y{--hlc:rgba(245,200,76,.42)}
+  .sent .w.hl.g{--hlc:rgba(77,208,154,.42)}
+  .sent .w.hl.b{--hlc:rgba(90,169,255,.42)}
+  .sent .w.hl.p{--hlc:rgba(255,122,168,.42)}
+  .hlbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;
+    padding:9px 11px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+  .sw{width:28px;height:28px;border-radius:50%;border:2px solid transparent;padding:0}
+  .sw.y{background:rgba(245,200,76,.75)} .sw.g{background:rgba(77,208,154,.75)}
+  .sw.b{background:rgba(90,169,255,.75)} .sw.p{background:rgba(255,122,168,.75)}
+  .sw.e{background:var(--field);color:var(--faint);font-size:14px}
+  .sw.on{border-color:#fff}
+  .hlnote{font-size:12px;color:var(--faint);flex:1;min-width:120px}
+  .marking .sent .w{box-shadow:inset 0 -1px 0 0 rgba(255,255,255,.14)}
   /* ---------- motion ---------- */
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
@@ -1012,7 +1027,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-24 22:35";
+  var BUILD="2026-12-24 22:47";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1064,6 +1079,7 @@
       id:o.id||("t_"+uid()), kind:"text",
       title:o.title||"Untitled", level:o.level||"A2", body:o.body||"",
       tr:o.tr||{},                       // sentence -> English, cached so it is asked once
+      hl:o.hl||{},                       // word -> colour key, your own marks
       ts:o.ts||Date.now(), upd:o.upd||Date.now(), deleted:!!o.deleted
     };
   }
@@ -1555,7 +1571,7 @@
     if(v==="setup") renderSetup();
     if(v==="texte") renderTexte();
     if(v==="text") renderText();
-    if(v!=="text") stopSay();                 // leaving the page stops the audio
+    if(v!=="text"){ stopSay(); marking=false; }   // leaving stops audio and marking
     paintNav(v);
 
     curKey=key;
@@ -2177,7 +2193,7 @@
   }
 
   /* ============ Texte ============ */
-  var textId=null, txLevel="all", openSent=-1;
+  var textId=null, txLevel="all", openSent=-1, marking=false, hlColour="y";
 
   // the seeded texts arrive once; after that they are yours to edit or delete
   function seedTexts(){
@@ -2265,8 +2281,33 @@
     bar.appendChild(mkBtn("▶ Play", function(){ speakSeq(sents,1); }));
     bar.appendChild(mkBtn("🐢 Slow", function(){ speakSeq(sents,0.65); }));
     bar.appendChild(mkBtn("■ Stop", stopSay));
+    var hb=mkBtn((marking?"✓ Done":"🖍 Highlight"), function(){ marking=!marking; renderText(); });
+    if(marking) hb.className="act done";
+    bar.appendChild(hb);
     bar.appendChild(mkBtn("✎ Edit", function(){ editText(t.id); }));
     b.appendChild(bar);
+
+    if(marking){
+      var hbar=document.createElement("div");
+      hbar.className="hlbar";
+      [["y","yellow"],["g","green"],["b","blue"],["p","pink"]].forEach(function(pair){
+        var sw=document.createElement("button");
+        sw.className="sw "+pair[0]+(hlColour===pair[0]?" on":"");
+        sw.title=pair[1];
+        sw.addEventListener("click", function(){ hlColour=pair[0]; renderText(); });
+        hbar.appendChild(sw);
+      });
+      var er=document.createElement("button");
+      er.className="sw e"+(hlColour==="x"?" on":""); er.textContent="⌫"; er.title="erase";
+      er.addEventListener("click", function(){ hlColour="x"; renderText(); });
+      hbar.appendChild(er);
+      var nt=document.createElement("div");
+      nt.className="hlnote";
+      nt.textContent = hlColour==="x" ? "Tap a word to clear its colour."
+                                      : "Tap any word to mark it.";
+      hbar.appendChild(nt);
+      b.appendChild(hbar);
+    }
 
     var lv=document.createElement("span");
     lv.className="lvl "+(t.level||"A2"); lv.textContent=t.level||"A2";
@@ -2299,8 +2340,17 @@
         var core=bareWord(chunk);
         if(!core){ row.appendChild(document.createTextNode(chunk)); return; }
         var w=document.createElement("span");
-        w.className="w"; w.textContent=chunk;
-        w.addEventListener("click", function(ev){ ev.stopPropagation(); wordPop(core); });
+        var key=fold(core), col=t.hl&&t.hl[key];
+        w.className="w"+(col?" hl "+col:"");
+        w.textContent=chunk;
+        w.addEventListener("click", function(ev){
+          ev.stopPropagation();
+          if(!marking){ wordPop(core); return; }
+          t.hl=t.hl||{};
+          if(hlColour==="x" || t.hl[key]===hlColour) delete t.hl[key];
+          else t.hl[key]=hlColour;
+          touchText(t); save(); renderText();
+        });
         row.appendChild(w);
       });
 
@@ -2334,6 +2384,7 @@
     });
     if(para.childNodes.length) b.appendChild(para);
 
+    b.appendChild(hlPanel(t));
     b.appendChild(askPanel(t));
   }
 
@@ -2429,6 +2480,122 @@
 
 
   /* ---- Ask AI about this text ---- */
+
+  /* ---- what you marked, and what to do with it ---- */
+  var COLNAME={ y:"yellow", g:"green", b:"blue", p:"pink" };
+
+  function hlPanel(t){
+    var box=document.createElement("div");
+    box.className="askbox";
+    var keys=Object.keys(t.hl||{});
+    var h=document.createElement("h3");
+    h.textContent="Highlights"+(keys.length?" ("+keys.length+")":"");
+    box.appendChild(h);
+
+    if(!keys.length){
+      var p0=document.createElement("div");
+      p0.style.cssText="font-size:12.5px;color:var(--faint)";
+      p0.textContent="Press 🖍 Highlight, pick a colour, then tap words you want to come back to.";
+      box.appendChild(p0);
+      return box;
+    }
+
+    // keep the words in the order they appear in the text, not alphabetical
+    var seen={}, order=[];
+    splitSentences(t.body).forEach(function(sn){
+      sn.t.split(" ").forEach(function(ch){
+        var core=bareWord(ch), k=fold(core);
+        if(!core || seen[k] || !t.hl[k]) return;
+        seen[k]=1; order.push({ word:core, col:t.hl[k] });
+      });
+    });
+    keys.forEach(function(k){ if(!seen[k]) order.push({ word:k, col:t.hl[k] }); });
+
+    var row=document.createElement("div");
+    row.className="chips";
+    order.forEach(function(o){
+      var ch=document.createElement("button");
+      ch.className="chip";
+      ch.style.boxShadow="inset 0 -0.62em 0 0 "
+        + ({y:"rgba(245,200,76,.42)",g:"rgba(77,208,154,.42)",
+            b:"rgba(90,169,255,.42)",p:"rgba(255,122,168,.42)"}[o.col]||"transparent");
+      ch.textContent=o.word;
+      var known=live().filter(function(c){ return fold(c.de)===fold(o.word); })[0];
+      if(known){ var em=document.createElement("em"); em.textContent="✓"; ch.appendChild(em); }
+      ch.addEventListener("click", function(){ wordPop(o.word); });
+      row.appendChild(ch);
+    });
+    box.appendChild(row);
+
+    var acts=document.createElement("div");
+    acts.className="rdbar"; acts.style.marginTop="11px";
+
+    var addAll=mkBtn("+ Add all to flashcards", function(){
+      addAllHighlights(t, order, addAll);
+    });
+    acts.appendChild(addAll);
+
+    acts.appendChild(mkBtn("🔊 Hear them", function(){
+      var list=order.map(function(o){ return { t:o.word }; });
+      speakSeq(list, 0.85);
+    }));
+
+    var clear=mkBtn("Clear all", function(){
+      if(clear.dataset.sure!=="1"){
+        clear.dataset.sure="1"; clear.textContent="Clear "+order.length+" — tap again"; return;
+      }
+      t.hl={}; touchText(t); save(); renderText();
+    });
+    acts.appendChild(clear);
+    box.appendChild(acts);
+
+    var st=document.createElement("div");
+    st.className="qstat"; st.id="hl-stat";
+    box.appendChild(st);
+    return box;
+  }
+
+  // look each new word up properly, one at a time, so the free quota is not burned at once
+  function addAllHighlights(t, order, btn){
+    var todo=order.filter(function(o){
+      return !live().filter(function(c){ return fold(c.de)===fold(o.word); })[0];
+    });
+    var st=$("hl-stat");
+    if(!todo.length){ st.textContent="All of them are already in your cards."; return; }
+    if(!gOn()){ st.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
+    if(btn.dataset.sure!=="1"){
+      btn.dataset.sure="1";
+      btn.textContent="Look up "+todo.length+" word"+(todo.length>1?"s":"")+" — tap again";
+      st.textContent="That is "+todo.length+" AI request"+(todo.length>1?"s":"")+".";
+      return;
+    }
+    btn.disabled=true;
+    var i=0, added=0, failed=[];
+    (function step(){
+      if(i>=todo.length){
+        save();
+        btn.disabled=false; btn.dataset.sure="0"; btn.textContent="+ Add all to flashcards";
+        st.textContent="Added "+added+(failed.length?". Could not do: "+failed.join(", "):".");
+        if(added) renderText();
+        return;
+      }
+      var w=todo[i].word;
+      btn.textContent="Looking up "+(i+1)+" of "+todo.length+"…";
+      gJson(fullPrompt(w))
+        .then(function(r){
+          var c=cardFromFull(r,w);
+          if(!live().filter(function(x){ return fold(x.de)===fold(c.de); })[0]){
+            cards.unshift(c); added++;
+          }
+        })
+        .catch(function(e){
+          failed.push(w);
+          if(e && e.status===429){ i=todo.length; st.textContent=gErr(e); }
+        })
+        .then(function(){ i++; setTimeout(step, 400); });
+    })();
+  }
+
   function askPanel(t){
     var box=document.createElement("div");
     box.className="askbox";
@@ -2580,6 +2747,7 @@
     var t=textId?textById(textId):null;
     if(t){
       if(t.body!==body) t.tr={};          // the sentences changed, so drop stale translations
+      // highlights are keyed by word, so they survive an edit
       t.title=title; t.level=lvl; t.body=body; touchText(t);
     }else{
       t=newText({ title:title, level:lvl, body:body });
