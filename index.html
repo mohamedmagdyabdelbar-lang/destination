@@ -68,6 +68,13 @@
   .btn:disabled{opacity:.45}
   .hide{display:none !important}
 
+  .gear{
+    position:absolute;top:14px;right:14px;z-index:5;
+    width:36px;height:36px;border-radius:50%;
+    background:var(--field);border:1px solid var(--line);color:var(--muted);font-size:16px;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  #s-home{position:relative}
   .hero{margin-bottom:18px}
   .hero h1{
     font-size:22px;font-weight:750;margin:0 0 4px;letter-spacing:-.025em;
@@ -730,11 +737,17 @@
     .step p,.step .in,.step pre{margin-left:0}
   }
 </style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Deutsch">
 </head>
 <body>
 
 <!-- ============ HOME ============ -->
 <section id="s-home">
+  <button class="gear" data-go="setup" title="Settings" aria-label="Settings">⚙</button>
   <div class="hero">
     <h1>German Vocabulary Trainer</h1>
     <p>Build your vocabulary, one card at a time.</p>
@@ -779,9 +792,7 @@
     <button class="tile" data-go="weak">
       <i>▲</i><b>Weak spots</b><em id="t-weak">0</em>
     </button>
-    <button class="tile" data-go="setup">
-      <i>⚙</i><b>Settings</b><em></em>
-    </button>
+
   </div>
 
   <details>
@@ -794,12 +805,6 @@
     </div>
   </details>
 
-  <div class="links">
-    <button id="exp">Export backup</button>
-    <button id="imp">Import</button>
-    <button id="sync-now">Sync now</button>
-  </div>
-  <input type="file" id="file" accept=".json,application/json" style="display:none">
 </section>
 
 <!-- ============ ADD ============ -->
@@ -977,16 +982,29 @@
   </div>
 
   <div class="step">
-    <h3><i>3</i> Repair</h3>
-    <p>An earlier bug could insert the 11 starter texts twice. This removes the extra copies and keeps the one you have worked on most.</p>
+    <h3><i>3</i> Your data</h3>
+    <p>The backup holds everything: words, notes, texts, your mistake log and your level.</p>
     <div class="in">
-      <button class="btn" id="fix-dupes">Find duplicate texts</button>
-      <div class="qstat" id="fix-stat"></div>
+      <button class="btn" id="exp">Export backup</button>
+      <button class="btn" id="imp">Import a backup</button>
+      <button class="btn" id="sync-now">Sync now</button>
+      <input type="file" id="file" accept=".json,application/json" style="display:none">
     </div>
   </div>
 
   <div class="step">
-    <h3><i>4</i> Your level</h3>
+    <h3><i>4</i> Repair</h3>
+    <p>Two one-off clean-ups for problems older versions left behind.</p>
+    <div class="in">
+      <button class="btn" id="fix-dupes">Find duplicate texts</button>
+      <div class="qstat" id="fix-stat"></div>
+      <button class="btn" id="fix-errs" style="margin-top:10px">Clean the mistake log</button>
+      <div class="qstat" id="errfix-stat"></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3><i>5</i> Your level</h3>
     <p>Sets how hard the AI makes its examples and practice.</p>
     <div class="in">
       <select id="lvl2"><option>A1</option><option>A2</option><option>B1</option><option>B2</option></select>
@@ -1074,9 +1092,9 @@
   var tab="noun", statusFilter="", draft=null, editing=false, justAdded=false;
   var queue=[], qi=0, revealed=false, starOnly=false;
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
-  var syncTimer=null, syncing=false, lastPull=0, serverIds={}, syncedOnce=false;
+  var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-24 23:06";
+  var BUILD="2026-12-24 23:45";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1155,7 +1173,12 @@
     };
   }
   var ERRTYPES=["spelling","capitalisation","word order","case","verb form","gender","preposition","other"];
+  // "Schlafen to Schlafen" and "LESEN to lesen" are not mistakes; they poisoned the drill
+  function sameAnswer(a,b){
+    return norm(String(a||"")).toLowerCase() === norm(String(b||"")).toLowerCase();
+  }
   function logErr(o){
+    if(sameAnswer(o&&o.wrong, o&&o.right)) return;    // no real difference
     var e=newErr(o);
     if(ERRTYPES.indexOf(e.type)===-1){
       var hit=ERRTYPES.filter(function(t){ return e.type.indexOf(t.split(" ")[0])>-1; })[0];
@@ -1406,99 +1429,156 @@
     syncTimer=setTimeout(function(){ doSync(); }, 1500);
   }
 
-  function doSync(quiet){
+  // Incremental sync.
+  // Pull: only rows the server changed after the newest updated_at we have seen.
+  // Push: only local rows whose upd is newer than our last successful push.
+  // A soft-deleted row still travels, otherwise the other device never learns of it;
+  // rows deleted more than a week ago are removed on the server instead.
+  var SYNCKEY="gvt-sync-v1";
+  var syncState={ pulledTo:"", pushedAt:0, purgedOn:"" };
+  try{
+    var sp=JSON.parse(localStorage.getItem(SYNCKEY)||"{}");
+    if(sp && typeof sp==="object"){
+      syncState.pulledTo = typeof sp.pulledTo==="string" ? sp.pulledTo : "";
+      syncState.pushedAt = sp.pushedAt||0;
+      syncState.purgedOn = sp.purgedOn||"";
+    }
+  }catch(e){}
+  function saveSyncState(){
+    try{ localStorage.setItem(SYNCKEY, JSON.stringify(syncState)); }catch(e){}
+  }
+  function allLocal(){ return cards.concat(notes, texts, errs); }
+
+  function applyRow(row, acc){
+    var d = row && row.data; if(!d || !d.id) return;
+    var upd = row.updated_at || d.upd;
+
+    function merge(list, maker){
+      var inc=maker(d); inc.upd=upd;
+      var mine=list.filter(function(x){ return x.id===inc.id; })[0];
+      if(!mine){ list.push(inc); acc.changed=true; return; }
+      if(inc.upd>mine.upd){
+        for(var k in inc) if(Object.prototype.hasOwnProperty.call(inc,k)) mine[k]=inc[k];
+        acc.changed=true;
+      }else if(mine.upd>inc.upd){ acc.toPush.push(mine); }
+    }
+
+    if(d.kind==="note") return merge(notes, newNote);
+    if(d.kind==="text") return merge(texts, newText);
+    if(d.kind==="err"){
+      var re=newErr(d); re.upd=upd;
+      if(!errs.filter(function(x){ return x.id===re.id; })[0]){ errs.push(re); acc.changed=true; }
+      return;
+    }
+    merge(cards, newCard);
+  }
+
+  function doSync(quiet, full){
     if(!sbOn() || syncing) return Promise.resolve();
     syncing=true;
     if(!quiet) syncNote("", "Syncing…");
 
-    return authFetch(sbUrl("cards?select=id,data,updated_at"))
+    var incremental = !full && !!syncState.pulledTo;
+    var q = "cards?select=id,data,updated_at&order=updated_at.asc";
+    if(incremental) q += "&updated_at=gt."+encodeURIComponent(syncState.pulledTo);
+
+    return authFetch(sbUrl(q))
       .then(function(r){
         if(!r.ok){ var e1=new Error("read "+r.status); e1.status=r.status; throw e1; }
         return r.json();
       })
       .then(function(rows){
-        var byId={}, changed=false;
-        cards.forEach(function(c){ byId[c.id]=c; });
-        var errById={};
-        errs.forEach(function(e){ errById[e.id]=e; });
+        var acc={ changed:false, toPush:[] };
+        (rows||[]).forEach(function(row){ applyRow(row, acc); });
 
-        var toPush=[];
+        // remember how far the server has been read
         (rows||[]).forEach(function(row){
-          var d = row && row.data; if(!d || !d.id) return;
-
-          if(d.kind==="note"){                      // a saved note
-            var rn=newNote(d); rn.upd=row.updated_at||rn.upd;
-            var mineN=notes.filter(function(x){ return x.id===rn.id; })[0];
-            if(!mineN){ notes.push(rn); changed=true; }
-            else if(rn.upd>mineN.upd){
-              for(var kn in rn) if(Object.prototype.hasOwnProperty.call(rn,kn)) mineN[kn]=rn[kn];
-              changed=true;
-            }else if(mineN.upd>rn.upd){ toPush.push(mineN); }
-            return;
-          }
-          if(d.kind==="text"){                      // a reading text
-            var rt=newText(d); rt.upd=row.updated_at||rt.upd;
-            var mineT=texts.filter(function(x){ return x.id===rt.id; })[0];
-            if(!mineT){ texts.push(rt); changed=true; }
-            else if(rt.upd>mineT.upd){
-              for(var kt in rt) if(Object.prototype.hasOwnProperty.call(rt,kt)) mineT[kt]=rt[kt];
-              changed=true;
-            }else if(mineT.upd>rt.upd){ toPush.push(mineT); }
-            return;
-          }
-          if(d.kind==="err"){                       // a logged mistake
-            var re=newErr(d); re.upd=row.updated_at||re.upd;
-            if(!errById[re.id]){ errs.push(re); errById[re.id]=re; changed=true; }
-            return;
-          }
-          var rc = newCard(d);                      // a vocabulary card
-          rc.upd = row.updated_at || rc.upd;
-          var mine = byId[rc.id];
-          if(!mine){ cards.push(rc); byId[rc.id]=rc; changed=true; }
-          else if(rc.upd > mine.upd){
-            for(var k in rc) if(Object.prototype.hasOwnProperty.call(rc,k)) mine[k]=rc[k];
-            changed=true;
-          }else if(mine.upd > rc.upd){ toPush.push(mine); }
+          if(row.updated_at && row.updated_at>syncState.pulledTo) syncState.pulledTo=row.updated_at;
         });
 
-        var remoteIds={};
-        (rows||[]).forEach(function(r){ if(r && r.id) remoteIds[r.id]=1; });
-        serverIds=remoteIds;
-        cards.forEach(function(c){ if(!remoteIds[c.id]) toPush.push(c); });
-        errs.forEach(function(e){ if(!remoteIds[e.id]) toPush.push(e); });
-        notes.forEach(function(n){ if(!remoteIds[n.id]) toPush.push(n); });
-        texts.forEach(function(t){ if(!remoteIds[t.id]) toPush.push(t); });
-        if(errs.length>300) errs=errs.slice(-300);
+        // anything changed here since the last successful push
+        var since=syncState.pushedAt;
+        allLocal().forEach(function(x){
+          if((x.upd||0)>since && acc.toPush.indexOf(x)===-1) acc.toPush.push(x);
+        });
 
-        if(!toPush.length){
-          if(changed){ saveLocal(); refresh(); }
+        if(errs.length>300) errs=errs.slice(-300);
+        dropOldDeleted();
+
+        if(!acc.toPush.length){
+          saveSyncState();
+          if(acc.changed){ saveLocal(); refresh(); }
           return null;
         }
-        var body=toPush.map(function(c){
+
+        var maxUpd=since;
+        var body=acc.toPush.map(function(c){
+          if((c.upd||0)>maxUpd) maxUpd=c.upd||0;
           var row={ id:c.id, data:c, updated_at:c.upd };
           if(auth.uid) row.user_id=auth.uid;   // else the column default auth.uid() applies
           return row;
         });
-        toPush.forEach(function(c){ serverIds[c.id]=1; });
         return authFetch(sbUrl("cards?on_conflict=id"), {
           method:"POST",
           headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify(body)
         }).then(function(r){
           if(!r.ok){ var e2=new Error("write "+r.status); e2.status=r.status; throw e2; }
-          if(changed){ saveLocal(); refresh(); }
+          syncState.pushedAt=maxUpd;
+          saveSyncState();
+          if(acc.changed){ saveLocal(); refresh(); }
           return null;
         });
       })
       .then(function(){
         syncing=false; lastPull=Date.now(); syncNote("on");
         if(!syncedOnce){ syncedOnce=true; seedTexts(); }   // safe to seed now
+        purgeDeleted();
       })
       .catch(function(e){
         syncing=false;
         if(e && (e.status===401 || e.status===403)){ sessionExpired(); return; }
+        // an incremental pull that fails gets one full retry before we complain
+        if(incremental && !full){
+          syncState.pulledTo="";
+          return doSync(quiet, true);
+        }
         syncNote("bad", "Sync failed — "+(e&&e.message?e.message:"check Settings"));
       });
+  }
+
+  // a row deleted over a week ago has reached every device; drop it here
+  // one-off: clear the entries the old rule let through
+  function cleanErrLog(){
+    var before=errs.length;
+    errs=errs.filter(function(e){ return !sameAnswer(e.wrong, e.right); });
+    var gone=before-errs.length;
+    if(gone) save();
+    return gone;
+  }
+
+  function dropOldDeleted(){
+    var cut=Date.now()-7*DAY, n=0;
+    function sweep(list){
+      for(var i=list.length-1;i>=0;i--){
+        if(list[i].deleted && (list[i].upd||0)<cut){ list.splice(i,1); n++; }
+      }
+    }
+    sweep(cards); sweep(notes); sweep(texts);
+    if(n) saveLocal();
+  }
+
+  // and remove it on the server, once a day at most
+  function purgeDeleted(){
+    if(!sbOn()) return;
+    var today=dayKey();
+    if(syncState.purgedOn===today) return;
+    syncState.purgedOn=today; saveSyncState();
+    var cut=new Date(Date.now()-7*DAY).toISOString();
+    authFetch(sbUrl("cards?updated_at=lt."+encodeURIComponent(cut)+"&data->>deleted=eq.true"), {
+      method:"DELETE",
+      headers:{ "Prefer":"return=minimal" }
+    }).catch(function(){});
   }
 
   function refresh(){
@@ -3716,6 +3796,22 @@
   on("te-save", "click", saveTextEdit);
   on("te-del",  "click", deleteText);
   // repeat each call, because a single sample hides how much the latency swings
+  on("fix-errs", "click", function(){
+    var st=$("errfix-stat"), b=$("fix-errs");
+    var bad=errs.filter(function(e){ return sameAnswer(e.wrong, e.right); }).length;
+    if(!bad){ st.className="qstat"; st.textContent="Nothing to clean — the log looks right."; return; }
+    if(b.dataset.sure!=="1"){
+      b.dataset.sure="1";
+      b.textContent="Remove "+bad+" entr"+(bad>1?"ies":"y")+" — tap again";
+      st.className="qstat"; st.textContent="These are entries where nothing actually changed.";
+      return;
+    }
+    var gone=cleanErrLog();
+    b.dataset.sure="0"; b.textContent="Clean the mistake log";
+    st.className="qstat"; st.textContent="Removed "+gone+". Weak spots will stop drilling those.";
+    if(!$("s-weak").classList.contains("hide")) renderWeak();
+  });
+
   on("fix-dupes", "click", function(){
     var st=$("fix-stat"), b=$("fix-dupes");
     var groups={}, dupes=0;
@@ -3927,8 +4023,12 @@
     }
 
     var sv=document.createElement("div");
-    sv.className="wdsync "+(serverIds[c.id]?"yes":"no");
-    sv.textContent = serverIds[c.id] ? "✓ Saved to your account" : "⟳ On this device only";
+    // a row is on the server once its own upd has been included in a successful push
+    var pushed = sbOn() && (c.upd||0) <= syncState.pushedAt;
+    sv.className="wdsync "+(pushed?"yes":"no");
+    sv.textContent = !sbOn() ? "On this device only — not signed in"
+                   : pushed  ? "✓ Saved to your account"
+                             : "⟳ Waiting to sync";
     b.appendChild(sv);
 
     var st=document.createElement("div");
@@ -4875,7 +4975,12 @@
   /* ============ export / import ============ */
   on("exp", "click", function(){
     try{
-      var blob=new Blob([JSON.stringify({cards:cards,level:level},null,2)],{type:"application/json"});
+      var payload={
+        app:"german-vocabulary-trainer", v:2, exported:new Date().toISOString(),
+        cards:cards, notes:notes, texts:texts, errs:errs,
+        level:level, streak:streak, lastDay:lastDay
+      };
+      var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
       var a=document.createElement("a");
       a.href=URL.createObjectURL(blob);
       a.download="german-vocabulary-"+new Date().toISOString().slice(0,10)+".json";
@@ -4892,6 +4997,29 @@
       var added=0;
       try{
         var p=JSON.parse(r.result);
+        var more=[];
+        // v2 backups carry everything; merge by id, newest wins, nothing is dropped
+        function mergeList(incoming, list, maker, label){
+          if(!Array.isArray(incoming)) return;
+          var n=0;
+          incoming.forEach(function(o){
+            if(!o || !o.id) return;
+            var rec=maker(o);
+            var mine=list.filter(function(x){ return x.id===rec.id; })[0];
+            if(!mine){ list.push(rec); n++; }
+            else if((rec.upd||0)>(mine.upd||0)){
+              for(var k in rec) if(Object.prototype.hasOwnProperty.call(rec,k)) mine[k]=rec[k];
+              n++;
+            }
+          });
+          if(n) more.push(n+" "+label);
+        }
+        mergeList(p.notes, notes, newNote, "notes");
+        mergeList(p.texts, texts, newText, "texts");
+        mergeList(p.errs,  errs,  newErr,  "mistakes");
+        if(typeof p.level==="string") level=p.level;
+        if(typeof p.streak==="number" && p.streak>streak){ streak=p.streak; lastDay=p.lastDay||lastDay; }
+
         var inc=Array.isArray(p.cards)?p.cards:null;
         if(inc){
           inc.forEach(function(c){
@@ -4911,7 +5039,9 @@
           });
         }
         save(); renderHome();
-        toast(added+" card"+(added===1?"":"s")+" imported");
+        var msg=added+" card"+(added===1?"":"s");
+        if(more.length) msg += ", "+more.join(", ");
+        toast(msg+" imported");
       }catch(err){ toast("Could not read that file"); }
       e.target.value="";
     };
@@ -4919,6 +5049,13 @@
   });
 
   /* ============ start ============ */
+  // offline shell. registered late so it never delays the first paint.
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+
   loadAuth();
   loadDay();
   loadLocal();

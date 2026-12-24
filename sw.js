@@ -1,0 +1,72 @@
+/* German Vocabulary Trainer — offline shell.
+   The page is network-first so a new build is never hidden behind the cache;
+   the cached copy is only used when the network cannot answer. */
+var VERSION = "gvt-2026-12-24-2345";
+var SHELL = [
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png"
+];
+
+self.addEventListener("install", function(e){
+  e.waitUntil(
+    caches.open(VERSION).then(function(c){ return c.addAll(SHELL); })
+      .then(function(){ return self.skipWaiting(); })
+  );
+});
+
+self.addEventListener("activate", function(e){
+  e.waitUntil(
+    caches.keys().then(function(keys){
+      return Promise.all(keys.map(function(k){
+        return k===VERSION ? null : caches.delete(k);
+      }));
+    }).then(function(){ return self.clients.claim(); })
+  );
+});
+
+self.addEventListener("fetch", function(e){
+  var req = e.request;
+  if(req.method !== "GET") return;
+
+  var url;
+  try{ url = new URL(req.url); }catch(err){ return; }
+
+  // Supabase and everything else off this origin must never be cached or replayed
+  if(url.origin !== self.location.origin) return;
+
+  var isPage = req.mode === "navigate" ||
+               (req.headers.get("accept")||"").indexOf("text/html") > -1;
+
+  if(isPage){
+    e.respondWith(
+      fetch(req).then(function(r){
+        var copy = r.clone();
+        caches.open(VERSION).then(function(c){ c.put("./index.html", copy); });
+        return r;
+      }).catch(function(){
+        return caches.match("./index.html").then(function(hit){
+          return hit || new Response("Offline and nothing cached yet.", {
+            status: 503, headers: { "Content-Type": "text/plain" }
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // icons and the manifest: cached copy first, refreshed quietly in the background
+  e.respondWith(
+    caches.match(req).then(function(hit){
+      var net = fetch(req).then(function(r){
+        if(r && r.ok){
+          var copy=r.clone();
+          caches.open(VERSION).then(function(c){ c.put(req, copy); });
+        }
+        return r;
+      }).catch(function(){ return hit; });
+      return hit || net;
+    })
+  );
+});
