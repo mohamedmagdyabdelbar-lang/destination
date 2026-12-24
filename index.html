@@ -253,6 +253,21 @@
   .marking .sent .w.hl{border-bottom-color:transparent}
   .sw.on{border-color:#fff;transform:scale(1.12)}
   .sw{transition:transform .12s ease}
+
+  .deadbar{
+    position:fixed;left:0;right:0;z-index:55;
+    bottom:calc(58px + env(safe-area-inset-bottom,0px));
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:10px 13px;font-size:12.5px;line-height:1.45;
+    background:#43232b;border-top:1px solid #8a3a4a;color:#ffd9e0;
+  }
+  .deadbar span{flex:1;min-width:150px}
+  .deadbar button{
+    flex:0 0 auto;background:#ff6b6b;border:none;color:#2a0d12;
+    font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:8px;
+  }
+  body.hasdead{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  body.hasdead .fab{bottom:calc(128px + env(safe-area-inset-bottom,0px))}
   /* ---------- motion ---------- */
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
@@ -939,10 +954,21 @@
       <div class="qstat" id="g-stat"></div>
       <pre id="g-speedout" style="white-space:pre-wrap;font-size:12px;color:var(--muted);margin:8px 0 0"></pre>
     </div>
+
+
   </div>
 
   <div class="step">
-    <h3><i>3</i> Your level</h3>
+    <h3><i>3</i> Repair</h3>
+    <p>An earlier bug could insert the 11 starter texts twice. This removes the extra copies and keeps the one you have worked on most.</p>
+    <div class="in">
+      <button class="btn" id="fix-dupes">Find duplicate texts</button>
+      <div class="qstat" id="fix-stat"></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3><i>4</i> Your level</h3>
     <p>Sets how hard the AI makes its examples and practice.</p>
     <div class="in">
       <select id="lvl2"><option>A1</option><option>A2</option><option>B1</option><option>B2</option></select>
@@ -1030,9 +1056,9 @@
   var tab="noun", statusFilter="", draft=null, editing=false, justAdded=false;
   var queue=[], qi=0, revealed=false, starOnly=false;
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
-  var syncTimer=null, syncing=false, lastPull=0, serverIds={};
+  var syncTimer=null, syncing=false, lastPull=0, serverIds={}, syncedOnce=false;
 
-  var BUILD="2026-12-24 22:55";
+  var BUILD="2026-12-24 22:58";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1285,6 +1311,37 @@
     return go();
   }
 
+  // the session is gone. keep every local row, stop the loop, and say so plainly.
+  var dead=false;
+  function sessionExpired(){
+    if(dead) return;
+    dead=true;
+    clearTimeout(syncTimer);
+    clearAuth();                              // local cards, notes and texts are untouched
+    showDeadBanner();
+    syncNote("bad", "Session expired — your work is saved on this device only");
+    if(!$("s-setup").classList.contains("hide")) renderSetup();
+  }
+  function showDeadBanner(){
+    if($("deadbar")) return;
+    var bar=document.createElement("div");
+    bar.id="deadbar"; bar.className="deadbar";
+    var t=document.createElement("span");
+    t.textContent="Session expired. Nothing is syncing — your words are safe on this device.";
+    bar.appendChild(t);
+    var b=document.createElement("button");
+    b.textContent="Sign in";
+    b.addEventListener("click", function(){ go("setup"); });
+    bar.appendChild(b);
+    document.body.appendChild(bar);
+    document.body.classList.add("hasdead");
+  }
+  function clearDeadBanner(){
+    dead=false;
+    var b=$("deadbar"); if(b) b.remove();
+    document.body.classList.remove("hasdead");
+  }
+
   function syncNote(state, msg){
     var n=$("sync-note"); if(!n) return;
     n.className="syncnote"+(state?" "+state:"");
@@ -1296,7 +1353,7 @@
   }
 
   function queueSync(){
-    if(!sbOn()) return;
+    if(dead || !sbOn()) return;              // a dead session must not keep retrying
     clearTimeout(syncTimer);
     syncTimer=setTimeout(function(){ doSync(); }, 1500);
   }
@@ -1307,7 +1364,10 @@
     if(!quiet) syncNote("", "Syncing…");
 
     return authFetch(sbUrl("cards?select=id,data,updated_at"))
-      .then(function(r){ if(!r.ok) throw new Error("read "+r.status); return r.json(); })
+      .then(function(r){
+        if(!r.ok){ var e1=new Error("read "+r.status); e1.status=r.status; throw e1; }
+        return r.json();
+      })
       .then(function(rows){
         var byId={}, changed=false;
         cards.forEach(function(c){ byId[c.id]=c; });
@@ -1377,16 +1437,18 @@
           headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify(body)
         }).then(function(r){
-          if(!r.ok) throw new Error("write "+r.status);
+          if(!r.ok){ var e2=new Error("write "+r.status); e2.status=r.status; throw e2; }
           if(changed){ saveLocal(); refresh(); }
           return null;
         });
       })
       .then(function(){
         syncing=false; lastPull=Date.now(); syncNote("on");
+        if(!syncedOnce){ syncedOnce=true; seedTexts(); }   // safe to seed now
       })
       .catch(function(e){
         syncing=false;
+        if(e && (e.status===401 || e.status===403)){ sessionExpired(); return; }
         syncNote("bad", "Sync failed — "+(e&&e.message?e.message:"check Settings"));
       });
   }
@@ -1841,7 +1903,9 @@
     $("acct-in").classList.toggle("hide", !inB);
     $("acct-out").classList.toggle("hide", inB);
     if(inB){
-      $("au-who").innerHTML='<b>'+esc(auth.email||"signed in")+'</b><span>Your words sync to this account</span>';
+      $("au-who").innerHTML='<b>'+esc(auth.email||"signed in")+'</b><span>'
+        + (dead ? "Session expired — sign in again to resume syncing"
+                : "Your words sync to this account")+'</span>';
     }
   }
 
@@ -1853,6 +1917,7 @@
     signIn(em, pw)
       .then(function(){
         $("au-pass").value="";
+        clearDeadBanner();                    // a fresh session revives syncing
         paintAccount(); saveLocal();
         toast("Signed in");
         doSync();
@@ -2201,14 +2266,42 @@
   var textId=null, txLevel="all", openSent=-1, marking=false, hlColour="y";
 
   // the seeded texts arrive once; after that they are yours to edit or delete
+  // Seeding before the first sync made a second device insert all 11 again.
+  // So: never seed until we know what the account already holds.
   function seedTexts(){
-    try{ if(localStorage.getItem("gvt-seeded")==="1") return; }catch(e){}
-    if(texts.length){ try{ localStorage.setItem("gvt-seeded","1"); }catch(e){} return; }
+    if(sbOn() && !syncedOnce) return;          // wait for the first pull to land
+    var have={};
+    texts.forEach(function(t){ if(!t.deleted) have[fold(t.title)]=1; });
+    var added=0;
     SEED_TEXTS.forEach(function(t){
+      if(have[fold(t.t)]) return;              // this title is already in the account
       texts.push(newText({ title:t.t, level:"A2", body:t.b }));
+      added++;
     });
-    try{ localStorage.setItem("gvt-seeded","1"); }catch(e){}
-    save();
+    if(added) save();
+  }
+
+  // one-off: the earlier bug left the same title in the account twice
+  function dedupeTexts(){
+    var byTitle={};
+    liveTexts().forEach(function(t){
+      var k=fold(t.title);
+      (byTitle[k]=byTitle[k]||[]).push(t);
+    });
+    var removed=0, kept=[];
+    Object.keys(byTitle).forEach(function(k){
+      var group=byTitle[k];
+      if(group.length<2) return;
+      // keep the copy you have done the most with
+      group.sort(function(a,b){ return textWork(b)-textWork(a) || (b.upd||0)-(a.upd||0); });
+      kept.push(group[0].title);
+      group.slice(1).forEach(function(t){ t.deleted=true; touchText(t); removed++; });
+    });
+    if(removed) save();
+    return { removed:removed, kept:kept };
+  }
+  function textWork(t){
+    return Object.keys(t.tr||{}).length + Object.keys(t.hl||{}).length*2;
   }
 
   // split on sentence ends. abbreviations keep their dots by hiding them first.
@@ -3463,6 +3556,28 @@
   on("te-save", "click", saveTextEdit);
   on("te-del",  "click", deleteText);
   // repeat each call, because a single sample hides how much the latency swings
+  on("fix-dupes", "click", function(){
+    var st=$("fix-stat"), b=$("fix-dupes");
+    var groups={}, dupes=0;
+    liveTexts().forEach(function(t){
+      var k=fold(t.title);
+      groups[k]=(groups[k]||0)+1;
+    });
+    Object.keys(groups).forEach(function(k){ if(groups[k]>1) dupes+=groups[k]-1; });
+    if(!dupes){ st.className="qstat"; st.textContent="No duplicates. Nothing to do."; return; }
+    if(b.dataset.sure!=="1"){
+      b.dataset.sure="1";
+      b.textContent="Remove "+dupes+" duplicate"+(dupes>1?"s":"")+" — tap again";
+      st.className="qstat";
+      st.textContent="Each kept copy is the one with the most translations and highlights.";
+      return;
+    }
+    var r=dedupeTexts();
+    b.dataset.sure="0"; b.textContent="Find duplicate texts";
+    st.className="qstat";
+    st.textContent="Removed "+r.removed+". They will disappear from your other device at its next sync.";
+  });
+
   on("g-speed", "click", function(){
     var out=$("g-speedout"), b=$("g-speed");
     if(!signedIn()){ out.textContent="Sign in first."; return; }
@@ -4601,7 +4716,7 @@
   loadLocal();
   $("lvl").value=level;
   $("f-ai").style.display = gOn()?"":"none";
-  seedTexts();
+  if(!sbOn()) seedTexts();                  // signed out: nothing to wait for
   go("home", { replace:true });
 
   window.addEventListener("scroll", function(){
