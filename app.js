@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 01:15";
+  var BUILD="2026-12-25 01:41";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -713,6 +713,14 @@
               texte:"texte", text:"texte", textedit:"texte" };
   function paintNav(v){
     var tab=NAVOF[v]||"";
+    var nf=$("nav-first");
+    if(nf){
+      var canBack = v!=="home" && navDepth>0;
+      nf.setAttribute("data-tab", canBack ? "" : "home");
+      nf.innerHTML = canBack ? "<i>‹</i><span>Back</span>" : "<i>⌂</i><span>Home</span>";
+      nf.setAttribute("data-go", canBack ? "" : "home");
+      nf.dataset.back = canBack ? "1" : "";
+    }
     document.querySelectorAll(".nav button").forEach(function(b){
       b.classList.toggle("on", b.getAttribute("data-tab")===tab);
     });
@@ -720,8 +728,10 @@
     if(n){ n.textContent=d>99?"99+":d; n.classList.toggle("hide", d===0); }
   }
   document.addEventListener("click", function(e){
+    var nb=e.target.closest("#nav-first");
+    if(nb && nb.dataset.back==="1"){ history.back(); return; }
     var b=e.target.closest("[data-go]");
-    if(b){
+    if(b && b.getAttribute("data-go")){
       var to=b.getAttribute("data-go");
       if(to==="notes") noteId=null;
       // a ‹ goes back through history so the stack does not grow
@@ -752,7 +762,14 @@
     var L=live(), d=dueCards().length;
     countTo($("st-total"), L.length);
     countTo($("st-due"), d);
-    countTo($("st-learned"), L.filter(function(c){ return status(c)==="learned"; }).length);
+    var learned=L.filter(function(c){ return status(c)==="learned"; }).length;
+    countTo($("st-learned"), learned);
+    var tl=$("tile-learned");
+    if(tl){
+      tl.classList.toggle("hide", learned===0);
+      var ss=document.querySelector(".stats");
+      if(ss) ss.classList.toggle("two", learned===0);
+    }
     paintNav("home");
 
     var learned=L.filter(function(c){ return status(c)==="learned"; }).length;
@@ -4254,6 +4271,37 @@
       e.target.value="";
     };
     r.readAsText(fl);
+  });
+
+  /* ============ theme ============ */
+  var THEMEKEY="gvt-theme";
+  function themePref(){
+    try{ return localStorage.getItem(THEMEKEY)||"auto"; }catch(e){ return "auto"; }
+  }
+  function applyTheme(){
+    var pick=themePref();
+    var dark = pick==="dark" ? true
+             : pick==="light" ? false
+             : !(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+    document.documentElement.setAttribute("data-theme", dark?"dark":"light");
+    var mt=document.querySelector('meta[name="theme-color"]');
+    if(mt) mt.setAttribute("content", dark?"#14131a":"#f2efe9");
+    document.querySelectorAll("#theme-seg button").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-theme")===pick);
+    });
+  }
+  applyTheme();
+  if(window.matchMedia){
+    try{
+      window.matchMedia("(prefers-color-scheme: light)")
+        .addEventListener("change", function(){ if(themePref()==="auto") applyTheme(); });
+    }catch(e){}
+  }
+  document.addEventListener("click", function(e){
+    var b=e.target.closest("#theme-seg button");
+    if(!b) return;
+    try{ localStorage.setItem(THEMEKEY, b.getAttribute("data-theme")); }catch(err){}
+    applyTheme();
   });
 
   /* ============ start ============ */

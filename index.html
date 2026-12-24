@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0e11">
+<meta name="theme-color" content="#14131a">
 <title>German Vocabulary Trainer</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230d0e11'/><rect x='18' y='24' width='18' height='52' rx='5' fill='%234d9bff'/><rect x='41' y='24' width='18' height='52' rx='5' fill='%23ff5f5f'/><rect x='64' y='24' width='18' height='52' rx='5' fill='%233ddc84'/></svg>">
 <link rel="stylesheet" href="styles.css">
@@ -43,10 +43,9 @@
     <div class="side">
       <div class="track"><div class="fill" id="prog-fill"></div></div>
       <div class="lab"><span id="prog-left"></span><span id="prog-right"></span></div>
-      <div class="today" id="ring-today"></div>
     </div>
   </div>
-  <div id="streak-wrap"></div>
+  <div class="subline"><span class="today" id="ring-today"></span><span id="streak-wrap"></span></div>
   <div class="syncnote" id="sync-note"></div>
 
   <button class="cta hide" id="cta-study">
@@ -301,7 +300,19 @@
   </details>
 
   <div class="step">
-    <h3><i>6</i> Version</h3>
+    <h3><i>6</i> Appearance</h3>
+    <p>Follows your phone unless you choose one.</p>
+    <div class="in">
+      <div class="seg" id="theme-seg">
+        <button data-theme="auto">Automatic</button>
+        <button data-theme="dark">Dark</button>
+        <button data-theme="light">Light</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3><i>7</i> Version</h3>
     <p>If your phone shows an older build than your tablet, it is serving a cached copy.</p>
     <div class="in">
       <div class="qstat" id="ver-line" style="text-align:left"></div>
@@ -348,7 +359,7 @@
 </section>
 
 <nav class="nav" id="nav">
-  <button data-go="home" data-tab="home"><i>⌂</i><span>Home</span></button>
+  <button id="nav-first" data-go="home" data-tab="home"><i>⌂</i><span>Home</span></button>
   <button data-go="study" data-tab="study"><i>◆</i><span>Study</span><em id="nav-due" class="ndot hide"></em></button>
   <button id="nav-ai" data-tab="ai"><i>✦</i><span>Practice</span></button>
   <button data-go="vocab" data-tab="vocab"><i>▤</i><span>Words</span></button>
