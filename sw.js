@@ -1,7 +1,7 @@
 /* German Vocabulary Trainer — offline shell.
    The page is network-first so a new build is never hidden behind the cache;
    the cached copy is only used when the network cannot answer. */
-var VERSION = "gvt-2026-12-25-0141";
+var VERSION = "gvt-2026-12-25-0151";
 var SHELL = [
   "./index.html",
   "./styles.css",
@@ -58,17 +58,19 @@ self.addEventListener("fetch", function(e){
     return;
   }
 
-  // icons and the manifest: cached copy first, refreshed quietly in the background
+  // Everything else is network-first too. A cache-first stylesheet or script is how
+  // a phone ends up with new markup and old CSS; the cache is only a fallback offline.
   e.respondWith(
-    caches.match(req).then(function(hit){
-      var net = fetch(req).then(function(r){
-        if(r && r.ok){
-          var copy=r.clone();
-          caches.open(VERSION).then(function(c){ c.put(req, copy); });
-        }
-        return r;
-      }).catch(function(){ return hit; });
-      return hit || net;
+    fetch(req).then(function(r){
+      if(r && r.ok){
+        var copy=r.clone();
+        caches.open(VERSION).then(function(c){ c.put(req, copy); });
+      }
+      return r;
+    }).catch(function(){
+      return caches.match(req).then(function(hit){
+        return hit || new Response("", { status:504 });
+      });
     })
   );
 });

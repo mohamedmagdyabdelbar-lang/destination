@@ -77,9 +77,8 @@
     background:var(--field);border:1px solid var(--line);color:var(--muted);font-size:16px;
     display:inline-flex;align-items:center;justify-content:center;
   }
-  #s-home{position:relative;display:flex;flex-direction:column;
-    min-height:calc(100vh - 120px - env(safe-area-inset-bottom,0px))}
-  .hero{margin-bottom:18px}
+  #s-home{position:relative}
+  .hero{margin-bottom:16px}
   .hero h1{font-size:24px;font-weight:700;margin:0 0 4px;letter-spacing:-.02em;color:var(--text)}
   .hero p{margin:0;color:var(--muted);font-size:13px}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
@@ -113,18 +112,17 @@
   .abadge.die{background:rgba(61,220,132,.16);color:var(--die)}
   .stat{cursor:pointer;font-family:inherit}
   .stat:active{filter:brightness(1.25)}
-  .syncnote{font-size:11.5px;color:var(--faint);margin:0 0 13px;padding-left:2px;line-height:1.5}
-  .syncnote.on{color:var(--die)} .syncnote.off{color:var(--muted)} .syncnote.bad{color:var(--das)}
+  .syncnote{font-size:13px;color:var(--muted);margin:0 0 14px;padding-left:2px;line-height:1.5}
+  .syncnote.on{color:var(--muted)} .syncnote.off{color:var(--muted)} .syncnote.bad{color:var(--das)}
 
 
   .cta{
     width:100%;text-align:center;border:none;border-radius:var(--r);
     background:var(--accent);color:var(--on-accent);
-    padding:22px 16px;margin-bottom:12px;
+    padding:24px 16px;margin-bottom:14px;
   }
   .cta b{display:block;font-size:18px;font-weight:650}
   .cta span{display:block;font-size:13px;opacity:.82;margin-top:3px}
-  #s-home .tiles{margin-top:auto}
   .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:4px}
   .tile{
     background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
@@ -309,7 +307,7 @@
   .ring .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
   .prog .side{flex:1;min-width:0}
-  .subline{display:flex;flex-wrap:wrap;gap:4px 16px;margin:9px 0 14px;
+  .subline{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 10px;
     font-size:13px;color:var(--muted)}
   .today{font-size:13px;color:var(--muted)}
 
