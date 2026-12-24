@@ -145,6 +145,7 @@
   .mbtn{display:flex;align-items:center;gap:12px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:15px 14px;color:var(--text)}
   .mbtn .ico{flex:0 0 38px;height:38px;border-radius:10px;background:var(--field);display:flex;align-items:center;justify-content:center;font-size:17px}
   .mbtn .tx{flex:1;min-width:0}
+  .mbtn.on{border-color:rgba(139,124,255,.6);background:rgba(139,124,255,.1)}
   .mbtn .tx b{display:block;font-size:15px;font-weight:650}
   .mbtn .tx span{display:block;font-size:12px;color:var(--muted);margin-top:1px}
   .mbtn .badge{background:var(--accent);color:#0d0e11;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:20px;font-variant-numeric:tabular-nums}
@@ -268,6 +269,21 @@
   }
   body.hasdead{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   body.hasdead .fab{bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+
+  .undobar{
+    position:fixed;left:12px;right:12px;z-index:58;
+    bottom:calc(74px + env(safe-area-inset-bottom,0px));
+    display:none;align-items:center;gap:12px;
+    padding:10px 14px;border-radius:12px;font-size:13px;
+    background:#1d2030;border:1px solid var(--line);color:var(--text);
+    box-shadow:0 8px 28px rgba(0,0,0,.5);
+  }
+  .undobar.on{display:flex;animation:rise .18s ease both}
+  .undobar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .undobar button{
+    flex:0 0 auto;background:none;border:none;color:var(--accent2);
+    font-weight:700;font-size:13px;padding:4px 2px;
+  }
   /* ---------- motion ---------- */
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes flipIn{from{opacity:0;transform:rotateY(-80deg)}to{opacity:1;transform:none}}
@@ -297,6 +313,7 @@
   .ring .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
   .prog .side{flex:1;min-width:0}
+  .today{font-size:12px;color:var(--accent2);margin-top:5px;font-weight:600}
 
   /* study progress */
   .sprog{height:4px;border-radius:3px;background:var(--field);overflow:hidden;margin:0 0 10px}
@@ -742,6 +759,7 @@
     <div class="side">
       <div class="track"><div class="fill" id="prog-fill"></div></div>
       <div class="lab"><span id="prog-left"></span><span id="prog-right"></span></div>
+      <div class="today" id="ring-today"></div>
     </div>
   </div>
   <div id="streak-wrap"></div>
@@ -1058,7 +1076,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={}, syncedOnce=false;
 
-  var BUILD="2026-12-24 22:58";
+  var BUILD="2026-12-24 23:06";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1187,7 +1205,11 @@
     }
   }
 
+  var lastGrade=null;
   function grade(c,g){
+    lastGrade={ id:c.id, g:g,
+      prev:{ reps:c.reps, lapses:c.lapses, ease:c.ease, ivl:c.ivl, due:c.due, seen:c.seen, upd:c.upd },
+      at:Date.now() };
     if(g===0){ c.lapses++; c.ease=Math.max(1.3,c.ease-0.2); c.ivl=0; c.due=Date.now()+600000; }
     else if(g===1){ c.ease=Math.max(1.3,c.ease-0.15); c.ivl=c.reps?Math.max(1,Math.round(c.ivl*1.2)):1; c.due=Date.now()+c.ivl*DAY; }
     else{
@@ -1196,10 +1218,36 @@
       c.due=Date.now()+c.ivl*DAY;
     }
     c.reps++; c.seen=Date.now(); touch(c); markDay(); save();
+    gradedToday++; saveDay();
+  }
+
+  function undoGrade(){
+    if(!lastGrade) return false;
+    var c=cards.filter(function(x){ return x.id===lastGrade.id; })[0];
+    if(!c) return false;
+    var p=lastGrade.prev;
+    c.reps=p.reps; c.lapses=p.lapses; c.ease=p.ease; c.ivl=p.ivl; c.due=p.due; c.seen=p.seen;
+    touch(c);
+    if(gradedToday>0){ gradedToday--; saveDay(); }
+    lastGrade=null; save();
+    return true;
   }
 
   // a study day counts once; a gap of more than one day resets it
   function dayKey(t){ var d=new Date(t||Date.now()); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+  var gradedToday=0, gradedDay="";
+  function loadDay(){
+    try{
+      var o=JSON.parse(localStorage.getItem("gvt-day")||"{}");
+      if(o && o.d===dayKey()){ gradedToday=o.n||0; gradedDay=o.d; }
+      else { gradedToday=0; gradedDay=dayKey(); }
+    }catch(e){ gradedToday=0; gradedDay=dayKey(); }
+  }
+  function saveDay(){
+    if(gradedDay!==dayKey()){ gradedDay=dayKey(); gradedToday=1; }
+    try{ localStorage.setItem("gvt-day", JSON.stringify({ d:gradedDay, n:gradedToday })); }catch(e){}
+  }
+
   function markDay(){
     var today=dayKey();
     if(lastDay===today) return;
@@ -1618,7 +1666,16 @@
   var scrollMem={}, curKey="home";
   function viewKey(v){ return v==="text" ? "text:"+textId : (v==="word" ? "word:"+wordId : v); }
 
+  function closeWordPop(){
+    document.querySelectorAll(".wpop").forEach(function(x){ x.remove(); });
+  }
+  document.addEventListener("keydown", function(e){
+    if(e.key==="Escape" || e.key==="Esc") closeWordPop();
+  });
+
   function render(v){
+    closeWordPop();                              // never let it float over the next screen
+    hideUndo();
     scrollMem[curKey] = window.scrollY || 0;     // remember the screen we are leaving
     var key = viewKey(v);
     ["home","add","form","study","ai","vocab","word","notes","weak","setup","texte","text","textedit"].forEach(function(n){
@@ -1626,7 +1683,7 @@
     });
     var fb=$("fab");
     if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study"
-                                   || v==="textedit");
+                                   || v==="text" || v==="textedit");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
     if(v==="add") warmUp();
@@ -1710,6 +1767,12 @@
       });
     }
     countTo($("ring-pc"), pct);
+    var rt=$("ring-today");
+    if(rt){
+      rt.textContent = gradedToday
+        ? gradedToday+" reviewed today"
+        : (dueCards().length ? "nothing reviewed yet today" : "");
+    }
     var rp=$("ring-pc");
     if(rp) setTimeout(function(){ rp.textContent=pct+"%"; }, 560);
     var pl=$("prog-left"), pr=$("prog-right");
@@ -2495,6 +2558,42 @@
                             .replace(/[^0-9A-Za-zÄÖÜäöüß]+$/,"");
   }
 
+  var undoTimer=null;
+  function showUndo(){
+    if(!lastGrade) return;
+    var bar=$("undobar");
+    if(!bar){
+      bar=document.createElement("div");
+      bar.id="undobar"; bar.className="undobar";
+      document.body.appendChild(bar);
+    }
+    bar.textContent="";
+    var w=cards.filter(function(x){ return x.id===lastGrade.id; })[0];
+    var t=document.createElement("span");
+    t.textContent=(w?w.de:"Card")+" scheduled";
+    bar.appendChild(t);
+    var u=document.createElement("button");
+    u.textContent="Undo";
+    u.addEventListener("click", function(){
+      if(undoGrade()){
+        // drop the copy FIX 7 queued, so undo really undoes
+        for(var i=queue.length-1;i>qi;i--) if(queue[i]===w){ queue.splice(i,1); break; }
+        if(qi>0) qi--;
+        revealed=false; drawCard();
+        toast("Put back");
+      }
+      hideUndo();
+    });
+    bar.appendChild(u);
+    bar.classList.add("on");
+    clearTimeout(undoTimer);
+    undoTimer=setTimeout(hideUndo, 5000);
+  }
+  function hideUndo(){
+    var bar=$("undobar"); if(bar) bar.classList.remove("on");
+    clearTimeout(undoTimer);
+  }
+
   function mkBtn(label, fn){
     var b=document.createElement("button");
     b.className="act"; b.textContent=label;
@@ -2503,8 +2602,44 @@
   }
   function touchText(t){ t.upd=Date.now(); }
 
+
+  /* ---- a local dictionary, so the same word is never looked up twice ---- */
+  var DICTKEY="gvt-dict-v1", dict=null;
+  function dictLoad(){
+    if(dict) return dict;
+    try{ dict=JSON.parse(localStorage.getItem(DICTKEY)||"{}"); }catch(e){ dict={}; }
+    if(!dict || typeof dict!=="object") dict={};
+    return dict;
+  }
+  function dictGet(w){ return dictLoad()[fold(w)]||null; }
+  function dictPut(w, rec){
+    var d=dictLoad();
+    d[fold(w)]=rec;
+    var keys=Object.keys(d);
+    if(keys.length>800){                       // keep it small; drop the oldest
+      keys.sort(function(a,b){ return (d[a]._t||0)-(d[b]._t||0); });
+      keys.slice(0, keys.length-800).forEach(function(k){ delete d[k]; });
+    }
+    try{ localStorage.setItem(DICTKEY, JSON.stringify(d)); }catch(e){}
+  }
+
+  // words whose meaning you already know; never worth an AI request
+  var STOP={};
+  ("der die das den dem des ein eine einen einem einer eines und oder aber ich du er sie es wir ihr "
+  +"mit von zu in an auf ist sind war waren bin bist sein haben hat habe hatte für nicht auch noch "
+  +"als wie wenn dass man sich schon nur so da dann als am im vom zum zur").split(" ")
+    .forEach(function(w){ STOP[w]=1; });
+  function isStopWord(w){ return !!STOP[fold(w)]; }
+
+  // the shape the popup needs, from a cached record
+  function cardFromDict(rec, w){
+    return newCard({ cat:rec.cat, art:rec.art, de:rec.de||w, en:rec.en, pl:rec.pl,
+                     conj:rec.conj, past:rec.past, prep:rec.prep, pattern:rec.pattern,
+                     ex:rec.ex, exEn:rec.exEn });
+  }
+
   /* ---- tap a word ---- */
-  function wordPop(word){
+  function wordPop(word, force){
     var w=word.trim(); if(!w) return;
     document.querySelectorAll(".wpop").forEach(function(x){ x.remove(); });
     var box=document.createElement("div");
@@ -2521,11 +2656,30 @@
     var have=live().filter(function(c){ return fold(c.de)===fold(w); })[0];
     if(have){ fillPop(box,h,sub,have,true,""); return; }
 
+    var cached=dictGet(w);
+    if(cached){
+      var cc=cardFromDict(cached, w);
+      var sv=live().filter(function(x){ return fold(x.de)===fold(cc.de); })[0];
+      fillPop(box,h,sub, sv||cc, !!sv, cached.form||"", w);
+      return;
+    }
+
+    if(isStopWord(w) && !force){
+      sub.textContent="A very common word — looking it up would spend an AI request.";
+      var go2=document.createElement("button");
+      go2.className="act"; go2.style.marginTop="9px"; go2.textContent="Look it up anyway";
+      go2.addEventListener("click", function(){ box.remove(); wordPop(w, true); });
+      box.appendChild(go2);
+      return;
+    }
+
     if(!gOn()){ sub.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
     gJson(fullPrompt(w))
       .then(function(r){
         var c=cardFromFull(r,w);
         var form = (r && typeof r.form==="string") ? norm(r.form) : "";
+        dictPut(w, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj, past:c.past,
+                     prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn, form:form, _t:Date.now() });
         // the dictionary form may already be in the deck even though the tapped form is not
         var saved=live().filter(function(x){ return fold(x.de)===fold(c.de); })[0];
         fillPop(box,h,sub, saved||c, !!saved, form, w);
@@ -2681,9 +2835,15 @@
       }
       var w=todo[i].word;
       btn.textContent="Looking up "+(i+1)+" of "+todo.length+"…";
-      gJson(fullPrompt(w))
-        .then(function(r){
-          var c=cardFromFull(r,w);
+      var hit=dictGet(w);
+      (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(fullPrompt(w)).then(function(r){
+        var c0=cardFromFull(r,w);
+        dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
+                     past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
+                     form:"", _t:Date.now() });
+        return c0;
+      }))
+        .then(function(c){
           if(!live().filter(function(x){ return fold(x.de)===fold(c.de); })[0]){
             cards.unshift(c); added++;
           }
@@ -3822,9 +3982,47 @@
   });
 
   /* ============ study ============ */
+  var sessLen=0, sessDone=0, requeued={};    // 0 means all
+  try{ sessLen=parseInt(localStorage.getItem("gvt-sesslen")||"0",10)||0; }catch(e){}
+
   function renderStudy(){
-    queue=dueCards().sort(function(a,b){ return a.due-b.due; });
-    qi=0; revealed=false; drawCard();
+    var due=dueCards().sort(function(a,b){ return a.due-b.due; });
+    if(!due.length){ queue=[]; qi=0; revealed=false; drawCard(); return; }
+    // ask how long, unless there is only a handful anyway
+    if(due.length>10){ askSessionLength(due); return; }
+    startSession(due, 0);
+  }
+
+  function askSessionLength(due){
+    var b=$("study-body");
+    b.innerHTML="";
+    var h=document.createElement("div");
+    h.className="done";
+    h.innerHTML="<b>"+due.length+" card"+(due.length>1?"s":"")+" due</b>How many now?";
+    b.appendChild(h);
+    var wrap=document.createElement("div");
+    wrap.style.cssText="display:flex;flex-direction:column;gap:9px;max-width:320px;margin:0 auto";
+    [[10,"10 cards","about 5 minutes"],
+     [15,"15 cards","about 8 minutes"],
+     [0,"All "+due.length,"about "+Math.max(1,Math.round(due.length*0.5))+" minutes"]
+    ].forEach(function(o){
+      var btn=document.createElement("button");
+      btn.className="mbtn"+(sessLen===o[0]?" on":"");
+      btn.innerHTML='<span class="ico">◆</span><span class="tx"><b>'+esc(o[1])+'</b><span>'+esc(o[2])+'</span></span>';
+      btn.addEventListener("click", function(){
+        sessLen=o[0];
+        try{ localStorage.setItem("gvt-sesslen", String(sessLen)); }catch(e){}
+        startSession(due, sessLen);
+      });
+      wrap.appendChild(btn);
+    });
+    b.appendChild(wrap);
+  }
+
+  function startSession(due, n){
+    queue = n ? due.slice(0, n) : due.slice();
+    sessDone=0; qi=0; revealed=false; lastGrade=null; requeued={};
+    drawCard();
   }
   function startAhead(){
     queue=live().slice().sort(function(a,b){ return a.due-b.due; }).slice(0,20);
@@ -3920,7 +4118,16 @@
         var g=parseInt(btn.getAttribute("data-g"),10);
         var card=b.querySelector(".card");
         grade(c, g);
-        var next=function(){ qi++; revealed=false; drawCard(); };
+        if(g===0){
+          // put it back a few cards later, in this session, not in ten minutes.
+          // twice at most, so a word you keep missing cannot stop the session ending.
+          requeued[c.id]=(requeued[c.id]||0)+1;
+          if(requeued[c.id]<=2){
+            var at=Math.min(queue.length, qi+4);
+            queue.splice(at, 0, c);
+          }
+        }
+        var next=function(){ qi++; revealed=false; drawCard(); showUndo(); };
         if(card && !(window.matchMedia &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches)){
           card.classList.add(g===0?"no":"ok");
@@ -4713,6 +4920,7 @@
 
   /* ============ start ============ */
   loadAuth();
+  loadDay();
   loadLocal();
   $("lvl").value=level;
   $("f-ai").style.display = gOn()?"":"none";
