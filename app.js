@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 01:51";
+  var BUILD="2026-12-25 02:00";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -684,7 +684,7 @@
     });
     var fb=$("fab");
     if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study"
-                                   || v==="text" || v==="textedit");
+                                   || v==="text" || v==="textedit" || v==="setup");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
     if(v==="add") warmUp();
@@ -793,9 +793,8 @@
     }
     var rp=$("ring-pc");
     if(rp) setTimeout(function(){ rp.textContent=pct+"%"; }, 560);
-    var pl=$("prog-left"), pr=$("prog-right");
+    var pl=$("prog-left");
     if(pl) pl.innerHTML = L.length ? ("<b>"+learned+"</b> of "+L.length+" learned") : "No words yet";
-    if(pr) pr.innerHTML = L.length ? ("<b>"+pct+"%</b>") : "";
 
     var sw=$("streak-wrap");
     if(sw){
@@ -4271,37 +4270,6 @@
       e.target.value="";
     };
     r.readAsText(fl);
-  });
-
-  /* ============ theme ============ */
-  var THEMEKEY="gvt-theme";
-  function themePref(){
-    try{ return localStorage.getItem(THEMEKEY)||"auto"; }catch(e){ return "auto"; }
-  }
-  function applyTheme(){
-    var pick=themePref();
-    var dark = pick==="dark" ? true
-             : pick==="light" ? false
-             : !(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
-    document.documentElement.setAttribute("data-theme", dark?"dark":"light");
-    var mt=document.querySelector('meta[name="theme-color"]');
-    if(mt) mt.setAttribute("content", dark?"#14131a":"#f2efe9");
-    document.querySelectorAll("#theme-seg button").forEach(function(b){
-      b.classList.toggle("on", b.getAttribute("data-theme")===pick);
-    });
-  }
-  applyTheme();
-  if(window.matchMedia){
-    try{
-      window.matchMedia("(prefers-color-scheme: light)")
-        .addEventListener("change", function(){ if(themePref()==="auto") applyTheme(); });
-    }catch(e){}
-  }
-  document.addEventListener("click", function(e){
-    var b=e.target.closest("#theme-seg button");
-    if(!b) return;
-    try{ localStorage.setItem(THEMEKEY, b.getAttribute("data-theme")); }catch(err){}
-    applyTheme();
   });
 
   /* ============ start ============ */
