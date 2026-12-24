@@ -961,7 +961,9 @@
 </section>
 
 <section id="s-text" class="hide">
-  <div class="top"><button class="back" data-go="texte">‹</button><h2 id="tx-title">Text</h2></div>
+  <div class="top"><button class="back" data-go="texte">‹</button><h2 id="tx-title">Text</h2>
+    <span class="sp"></span>
+    <button class="tog" id="text-add" style="padding:6px 11px" title="Add a word">＋</button></div>
   <div id="text-body"></div>
 </section>
 
@@ -1010,7 +1012,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, serverIds={};
 
-  var BUILD="2026-12-23 15:04";
+  var BUILD="2026-12-24 22:33";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1529,14 +1531,19 @@
     }
     return render(v);
   }
+  // where you were on each screen, so coming back does not mean scrolling again
+  var scrollMem={}, curKey="home";
+  function viewKey(v){ return v==="text" ? "text:"+textId : (v==="word" ? "word:"+wordId : v); }
+
   function render(v){
+    scrollMem[curKey] = window.scrollY || 0;     // remember the screen we are leaving
+    var key = viewKey(v);
     ["home","add","form","study","ai","vocab","word","notes","weak","setup","texte","text","textedit"].forEach(function(n){
       $("s-"+n).classList.toggle("hide", n!==v);
     });
-    window.scrollTo(0,0);
     var fb=$("fab");
     if(fb) fb.classList.toggle("hide", v==="ai" || v==="add" || v==="form" || v==="study"
-                                   || v==="text" || v==="textedit");
+                                   || v==="textedit");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
     if(v==="add") warmUp();
@@ -1550,6 +1557,13 @@
     if(v==="text") renderText();
     if(v!=="text") stopSay();                 // leaving the page stops the audio
     paintNav(v);
+
+    curKey=key;
+    var y = scrollMem[key] || 0;
+    // the section has just been drawn, so wait a frame before putting it back
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){ window.scrollTo(0, y); });
+    });
   }
 
   // the form belongs to Add; Weak spots and Settings hang off Home
@@ -2258,6 +2272,11 @@
     lv.className="lvl "+(t.level||"A2"); lv.textContent=t.level||"A2";
     b.appendChild(lv);
 
+    var tip=document.createElement("div");
+    tip.style.cssText="font-size:12px;color:var(--faint);margin:6px 0 10px;line-height:1.5";
+    tip.textContent="Tap a word for its meaning and to save it · tap a line for the English";
+    b.appendChild(tip);
+
     var para=document.createElement("div"); para.className="para";
     sents.forEach(function(sn, i){
       var row=document.createElement("div");
@@ -2273,19 +2292,16 @@
       });
       row.appendChild(sp);
 
-      // every word is tappable; punctuation stays outside the tap target
-      sn.t.split(/(\s+)/).forEach(function(chunk){
-        if(/^\s+$/.test(chunk)){ row.appendChild(document.createTextNode(chunk)); return; }
-        var m=chunk.match(/^([^\wÄÖÜäöüß]*)(.*?)([^\wÄÖÜäöüß]*)$/);
-        var pre=m?m[1]:"", core=m?m[2]:chunk, post=m?m[3]:"";
-        if(pre) row.appendChild(document.createTextNode(pre));
-        if(core){
-          var w=document.createElement("span");
-          w.className="w"; w.textContent=core;
-          w.addEventListener("click", function(ev){ ev.stopPropagation(); wordPop(core); });
-          row.appendChild(w);
-        }
-        if(post) row.appendChild(document.createTextNode(post));
+      // one span per word, punctuation included, so nothing adds gaps between nodes
+      sn.t.split(" ").forEach(function(chunk, ci){
+        if(ci) row.appendChild(document.createTextNode(" "));
+        if(!chunk) return;
+        var core=bareWord(chunk);
+        if(!core){ row.appendChild(document.createTextNode(chunk)); return; }
+        var w=document.createElement("span");
+        w.className="w"; w.textContent=chunk;
+        w.addEventListener("click", function(ev){ ev.stopPropagation(); wordPop(core); });
+        row.appendChild(w);
       });
 
       if(t.tr && t.tr[sn.t]){
@@ -2319,6 +2335,12 @@
     if(para.childNodes.length) b.appendChild(para);
 
     b.appendChild(askPanel(t));
+  }
+
+  // the word without the punctuation stuck to it
+  function bareWord(chunk){
+    return String(chunk||"").replace(/^[^0-9A-Za-zÄÖÜäöüß]+/,"")
+                            .replace(/[^0-9A-Za-zÄÖÜäöüß]+$/,"");
   }
 
   function mkBtn(label, fn){
@@ -3230,7 +3252,7 @@
   on("n-go", "click", addNote);
   on("tx-new", "click", function(){ editText(null); });
   // Add left the nav bar, so every screen keeps a route to it
-  ["study-add","ai-add"].forEach(function(id){
+  ["study-add","ai-add","text-add"].forEach(function(id){
     on(id, "click", function(){
       var wb=document.querySelector('.mode[data-mode="word"]'); if(wb) wb.click();
       go("add");
