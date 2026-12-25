@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:13";
+  var BUILD="2026-12-25 12:16";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -3838,14 +3838,6 @@
     var log=$("log"); if(!log) return null;
     var wrap=document.createElement("div");
     wrap.className="turn "+(kind==="me"?"me":"ai");
-
-    var who=document.createElement("div");
-    who.className="who";
-    var ic=document.createElement("i");
-    ic.textContent = kind==="me" ? "M" : "✦";
-    who.appendChild(ic);
-    who.appendChild(document.createTextNode(kind==="me"?"You":"Tutor"));
-    wrap.appendChild(who);
 
     var body=document.createElement("div");
     body.className="body";
