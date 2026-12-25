@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:21";
+  var BUILD="2026-12-25 12:24";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -511,8 +511,26 @@
   function gOn(){ return !!(auth.token && cfg.model); }
 
   // the AI key lives inside the Edge Function; the page never sees it
+  // Gemini free allows 15 requests a minute, Groq 10. Past that they queue rather than
+  // refuse, which is what a 25 second wait looks like from here. So count them ourselves.
+  var callLog=[];
+  function notePerMin(){
+    var cut=Date.now()-60000;
+    callLog=callLog.filter(function(t){ return t>cut; });
+    return callLog.length;
+  }
+  function waitHint(){
+    var n=notePerMin();
+    if(n<12) return "";
+    var oldest=callLog[0]||Date.now();
+    var secs=Math.max(1, Math.ceil((oldest+60000-Date.now())/1000));
+    return n+" requests in the last minute. The free limit is 15, so this may queue. "
+         + "Waiting about "+secs+"s would be quicker.";
+  }
+
   var lastMs=0;
   function fnCall(body, opts){
+    callLog.push(Date.now());
     var t0=Date.now();
     opts=opts||{};
     return authFetch(fnUrl(), {
@@ -1753,6 +1771,22 @@
       h.insertAdjacentElement("afterend", fl);
     }
 
+    var unknown = /not recognised/i.test(form||"") || !norm(c.en);
+    if(unknown){
+      var warn=document.createElement("div");
+      warn.className="looksub";
+      warn.textContent="Not a German word the dictionary knows. Check the spelling — "
+                     + "umlauts matter (ä, ö, ü) and so do compound joins.";
+      card.appendChild(warn);
+      var again=mkBtn("Edit and try again", function(){
+        var qb=$("q-word"); if(qb){ qb.focus(); qb.setSelectionRange(qb.value.length, qb.value.length); }
+      });
+      again.style.marginTop="10px";
+      card.appendChild(again);
+      box.appendChild(card);
+      return;                                  // no Save, no Hear, no deep dive
+    }
+
     var bits=[];
     if(c.en) bits.push(c.en);
     if(c.cat==="noun"&&c.pl) bits.push("Plural: "+c.pl);
@@ -2267,11 +2301,15 @@
                       :"Sign in from Settings, or add it manually below.", true);
       return;
     }
+    var hint=waitHint();
+    if(hint) qStat(hint);
     looking=true;
     var btn=$("q-look"); btn.disabled=true;
     var t0=Date.now();
     var tick=setInterval(function(){
-      btn.textContent="Looking… "+Math.round((Date.now()-t0)/1000)+"s";
+      var secs=Math.round((Date.now()-t0)/1000);
+      btn.textContent="Looking… "+secs+"s";
+      if(secs===8) qStat("Still waiting. "+(waitHint()||"The free tier is busy — it will arrive."));
     }, 1000);
     $("q-result").innerHTML=""; qStat("");
 
@@ -2319,6 +2357,22 @@
       fl.className="lookform";
       fl.textContent="you typed “"+asked+"”";
       card.appendChild(fl);
+    }
+
+    var unknown = /not recognised/i.test(form||"") || !norm(c.en);
+    if(unknown){
+      var warn=document.createElement("div");
+      warn.className="looksub";
+      warn.textContent="Not a German word the dictionary knows. Check the spelling — "
+                     + "umlauts matter (ä, ö, ü) and so do compound joins.";
+      card.appendChild(warn);
+      var again=mkBtn("Edit and try again", function(){
+        var qb=$("q-word"); if(qb){ qb.focus(); qb.setSelectionRange(qb.value.length, qb.value.length); }
+      });
+      again.style.marginTop="10px";
+      card.appendChild(again);
+      box.appendChild(card);
+      return;                                  // no Save, no Hear, no deep dive
     }
 
     var bits=[];
@@ -2400,7 +2454,9 @@
 
     var t0=Date.now();
     var tick=setInterval(function(){
-      btn.textContent="Saving… "+Math.round((Date.now()-t0)/1000)+"s";
+      var secs=Math.round((Date.now()-t0)/1000);
+      btn.textContent="Saving… "+secs+"s";
+      if(secs===8) qStat("Still waiting. "+(waitHint()||"The free tier is busy — it will arrive."));
     }, 1000);
     (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
       .then(function(){ return gJson(lookupPrompt(word)); })
