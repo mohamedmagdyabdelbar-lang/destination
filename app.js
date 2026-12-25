@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 02:00";
+  var BUILD="2026-12-25 11:34";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -687,7 +687,12 @@
                                    || v==="text" || v==="textedit" || v==="setup");
     if(v==="home") renderHome();
     if(v==="vocab") renderVocab();
-    if(v==="add") warmUp();
+    if(v==="add"){
+      warmUp();
+      paintKind();
+      var qb=$("q-word");
+      if(qb) setTimeout(function(){ try{ qb.focus(); }catch(e){} }, 60);
+    }
     if(v==="study") renderStudy();
     if(v==="ai"){ warmUp(); renderAI(); }
     if(v==="word") renderWord();
@@ -2216,9 +2221,148 @@
 
   var lastLookup="", lookupTimer=null, looking=false;
 
+
+  /* ---- one box: the app works out whether it is a word or a note ---- */
+  var kindOverride="";          // "word" or "note" when you have corrected it
+
+  function looksLikeNote(t){
+    t=String(t||"");
+    if(/\n/.test(t)) return true;                 // more than one line
+    if(/[:;]|,\s*\S+\s*,/.test(t)) return true;   // a heading or a list
+    return norm(t).split(/\s+/).length > 6;       // longer than a phrase
+  }
+  function currentKind(){
+    if(kindOverride) return kindOverride;
+    return looksLikeNote($("q-word").value) ? "note" : "word";
+  }
+  function paintKind(){
+    var el=$("q-kind"); if(!el) return;
+    var txt=norm($("q-word").value);
+    el.innerHTML="";
+    if(!txt) return;
+    var kind=currentKind();
+    var lab=document.createElement("span");
+    lab.textContent = kind==="note" ? "Reading this as a note." : "Reading this as one word or phrase.";
+    el.appendChild(lab);
+    var sw=document.createElement("button");
+    sw.textContent = kind==="note" ? "Treat as a word" : "Treat as a note";
+    sw.addEventListener("click", function(){
+      kindOverride = kind==="note" ? "word" : "note";
+      paintKind();
+    });
+    el.appendChild(sw);
+  }
+
+  // show what the word means without putting it in the deck
+  function lookOnly(){
+    var word=norm($("q-word").value);
+    if(!word){ $("q-word").focus(); return; }
+    if(currentKind()==="note"){ addNote(true); return; }   // preview the note instead
+    if(looking) return;
+    if(!gOn()){
+      qStat(signedIn()?"Choose a model in Settings, or add it manually below."
+                      :"Sign in from Settings, or add it manually below.", true);
+      return;
+    }
+    looking=true;
+    var btn=$("q-look"); btn.disabled=true;
+    var t0=Date.now();
+    var tick=setInterval(function(){
+      btn.textContent="Looking… "+Math.round((Date.now()-t0)/1000)+"s";
+    }, 1000);
+    $("q-result").innerHTML=""; qStat("");
+
+    var hit=dictGet(word);
+    (hit ? Promise.resolve(cardFromDict(hit, word))
+         : (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
+             .then(function(){ return gJson(fullPrompt(word)); })
+             .then(function(r){
+               if(!r||typeof r!=="object") throw new Error("unreadable answer");
+               var c=cardFromFull(r, word);
+               dictPut(word, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj,
+                               past:c.past, prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn,
+                               form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
+               return c;
+             }))
+      .then(function(c){ showLookup(c, word); })
+      .catch(function(e){ qStat(gErr(e), true); })
+      .then(function(){
+        clearInterval(tick);
+        looking=false; btn.disabled=false; btn.textContent="Look it up";
+      });
+  }
+
+  function showLookup(c, asked){
+    var box=$("q-result");
+    box.innerHTML="";
+    var card=document.createElement("div");
+    card.className="lookcard";
+
+    var h=document.createElement("h3");
+    h.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
+    if(c.cat==="noun"&&c.art) h.className="art-"+c.art;
+    card.appendChild(h);
+
+    if(asked && fold(asked)!==fold(c.de)){
+      var fl=document.createElement("div");
+      fl.className="lookform";
+      fl.textContent="you typed “"+asked+"”";
+      card.appendChild(fl);
+    }
+
+    var bits=[];
+    if(c.en) bits.push(c.en);
+    if(c.cat==="noun"&&c.pl) bits.push("Plural: "+c.pl);
+    if(c.cat==="verb"&&c.conj) bits.push(c.conj);
+    if(c.cat==="verb"&&c.past) bits.push(c.past);
+    if(c.prep) bits.push(c.prep);
+    var sub=document.createElement("div");
+    sub.className="looksub"; sub.textContent=bits.join(" · ");
+    card.appendChild(sub);
+
+    if(c.ex){
+      var ex=document.createElement("div"); ex.className="lookex";
+      var de=document.createElement("div"); de.textContent=c.ex; ex.appendChild(de);
+      if(c.exEn){ var en=document.createElement("i"); en.textContent=c.exEn; ex.appendChild(en); }
+      card.appendChild(ex);
+    }
+    if(c.extra && hasExtra(c.extra)){
+      var more=document.createElement("div");
+      more.className="lookex";
+      (c.extra.examples||[]).slice(0,3).forEach(function(e){
+        var d=document.createElement("div"); d.textContent=e.de; more.appendChild(d);
+        if(e.en){ var i2=document.createElement("i"); i2.textContent=e.en; more.appendChild(i2); }
+      });
+      if(more.childNodes.length) card.appendChild(more);
+    }
+
+    var bar=document.createElement("div");
+    bar.className="rdbar"; bar.style.marginTop="12px";
+    bar.appendChild(mkBtn("🔊 Hear it", function(){
+      sayOne((c.cat==="noun"&&c.art?c.art+" ":"")+c.de, 1);
+    }));
+    var already=live().filter(function(x){ return fold(x.de)===fold(c.de); })[0];
+    if(already){
+      var n=document.createElement("button");
+      n.className="act"; n.textContent="✓ Already in your cards"; n.disabled=true;
+      bar.appendChild(n);
+    }else{
+      bar.appendChild(mkBtn("+ Save as card", function(){
+        cards.unshift(c); save();
+        toast("Saved "+c.de);
+        $("q-word").value=""; kindOverride=""; paintKind();
+        box.innerHTML="";
+        qStatCard("Saved "+c.de, c.id);
+      }));
+    }
+    card.appendChild(bar);
+    box.appendChild(card);
+  }
+
   function aiFill(auto){
     var word=norm($("q-word").value);
     if(!word){ $("q-word").focus(); return; }
+    if(currentKind()==="note"){ addNote(); return; }   // a list belongs in a note
     if(looking) return;
     if(!gOn()){
       qStat(signedIn()?"Choose a model in Settings, or add it manually below."
@@ -2230,7 +2374,7 @@
 
     var t0=Date.now();
     var tick=setInterval(function(){
-      btn.textContent="Looking it up… "+Math.round((Date.now()-t0)/1000)+"s";
+      btn.textContent="Saving… "+Math.round((Date.now()-t0)/1000)+"s";
     }, 1000);
     (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
       .then(function(){ return gJson(fullPrompt(word)); })
@@ -2243,22 +2387,26 @@
         if(draft.cat==="noun" && !draft.aiArt && gOn()) verifyArticle(draft.id);
         // the deep dive came with the card; no second request
         editing=true; justAdded=true;
-        $("q-word").value=""; lastLookup="";
+        $("q-word").value=""; lastLookup=""; kindOverride="";
         openForm();
         toast("Saved — check it below");
       })
       .catch(function(e){ qStat(gErr(e)+" (after "+Math.round((Date.now()-t0)/1000)+"s)", true); })
       .then(function(){
         clearInterval(tick);
-        looking=false; btn.disabled=false; btn.textContent="✦ Fill the rest with AI";
+        looking=false; btn.disabled=false; btn.textContent="Look up & save";
       });
   }
   on("q-fill", "click", function(){ aiFill(false); });
+  on("q-look", "click", lookOnly);
   on("q-word", "keydown", function(e){
-    if(e.key==="Enter"){ e.preventDefault(); clearTimeout(lookupTimer); aiFill(false); }
+    // Enter looks it up; Shift+Enter is a new line, for pasting a list
+    if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); clearTimeout(lookupTimer); lookOnly(); }
   });
   on("q-word", "input", function(){
-    if(!norm(this.value)){ lastLookup=""; qStat(""); }
+    kindOverride="";
+    paintKind();
+    if(!norm(this.value)){ lastLookup=""; qStat(""); $("q-result").innerHTML=""; }
   });
 
   function fillGaps(){
@@ -2590,16 +2738,6 @@
   })();
 
   /* ============ notes ============ */
-  document.querySelectorAll(".mode").forEach(function(b){
-    b.addEventListener("click", function(){
-      var m=b.getAttribute("data-mode");
-      document.querySelectorAll(".mode").forEach(function(x){ x.classList.toggle("on", x===b); });
-      $("quick").classList.toggle("hide", m!=="word");
-      $("qnote").classList.toggle("hide", m!=="note");
-      $("manual-line").classList.toggle("hide", m!=="word");
-      var f=(m==="word")?$("q-word"):$("n-text"); if(f) f.focus();
-    });
-  });
 
   function notePrompt(text){
     return 'You are organising a German learner\'s study note. The learner is at level '+level+'.\n\n'
@@ -2636,47 +2774,25 @@
   function noteFromText(text){
     if(!gOn()){ toast(signedIn()?"Choose a model in Settings":"Sign in from Settings"); return; }
     go("add");
-    var nb=document.querySelector('.mode[data-mode="note"]');
-    if(nb) nb.click();
-    var box=$("n-text");
+    kindOverride="note";
+    var box=$("q-word");
     if(box){ box.value=String(text||"").slice(0,4000); }
+    paintKind();
     toast("Organising this answer…");
     addNote();
   }
 
   var pending=null, noteForced=false;
 
-  function addNote(){
-    var text=norm($("n-text").value);
-    if(!text){ $("n-text").focus(); return; }
-    // one short line with no list in it is a word, not a note
-    if(text.split(/\n/).length===1 && !/[,;:]/.test(text) && text.split(/\s+/).length<=5){
-      var el=$("n-stat");
-      el.className="qstat"; el.textContent="";
-      var l=document.createElement("div");
-      l.textContent="That looks like one phrase, not a note.";
-      el.appendChild(l);
-      var b=document.createElement("button");
-      b.className="act"; b.style.marginTop="8px";
-      b.textContent="Add it as a word instead →";
-      b.addEventListener("click", function(){
-        $("n-text").value="";
-        nStat("");
-        var wb=document.querySelector('.mode[data-mode="word"]'); if(wb) wb.click();
-        var q=$("q-word"); if(q){ q.value=text; q.focus(); }
-      });
-      el.appendChild(b);
-      var b2=document.createElement("button");
-      b2.className="act"; b2.style.marginTop="8px"; b2.style.marginLeft="8px";
-      b2.textContent="No, organise it as a note";
-      b2.addEventListener("click", function(){ noteForced=true; addNote(); });
-      el.appendChild(b2);
-      if(!noteForced) return;
-    }
-    noteForced=false;
+  function addNote(previewOnly){
+    var text=norm($("q-word").value);
+    if(!text){ $("q-word").focus(); return; }
     if(!gOn()){ nStat(signedIn()?"Choose a model in Settings first":"Sign in from Settings first", true); return; }
-    var btn=$("n-go"); btn.disabled=true; btn.textContent="Organising…";
-    nStat(""); $("n-preview").innerHTML="";
+    var btn=$(previewOnly ? "q-look" : "q-fill");
+    var label=previewOnly ? "Look it up" : "Look up & save";
+    if(btn){ btn.disabled=true; btn.textContent="Organising…"; }
+    nStat(""); $("n-preview").innerHTML=""; $("q-result").innerHTML="";
+    $("n-stat").classList.remove("hide");
     gJson(notePrompt(text))
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
@@ -2687,7 +2803,7 @@
         drawPreview();
       })
       .catch(function(e){ nStat(gErr(e), true); })
-      .then(function(){ btn.disabled=false; btn.textContent="✦ Organise and save"; });
+      .then(function(){ if(btn){ btn.disabled=false; btn.textContent=label; } });
   }
 
   // nothing is stored until this is approved
@@ -2770,18 +2886,17 @@
                     sections:pending.sections, raw:pending.raw, wordIds:ids });
     notes.unshift(n);
     save();
-    $("n-text").value=""; $("n-preview").innerHTML="";
+    $("q-word").value=""; $("n-preview").innerHTML="";
     nStat(made?("Saved · "+made+" card"+(made===1?"":"s")):"Note saved");
     pending=null;
     openNote(n.id);
   }
 
-  on("n-go", "click", addNote);
   on("tx-new", "click", function(){ editText(null); });
   // Add left the nav bar, so every screen keeps a route to it
   ["study-add","ai-add","text-add"].forEach(function(id){
     on(id, "click", function(){
-      var wb=document.querySelector('.mode[data-mode="word"]'); if(wb) wb.click();
+      kindOverride="";
       go("add");
       var q=$("q-word"); if(q){ q.value=""; q.focus(); }
     });
@@ -2896,7 +3011,7 @@
     });
   });
   on("fab", "click", function(){
-    var wb=document.querySelector('.mode[data-mode="word"]'); if(wb) wb.click();
+    kindOverride="";
     go("add");
     var q=$("q-word"); if(q){ q.value=""; q.focus(); }
   });

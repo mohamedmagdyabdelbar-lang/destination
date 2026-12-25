@@ -139,6 +139,24 @@
   .pills i{display:block;width:26px;height:6px;border-radius:3px;font-style:normal}
   .pills i.a{background:var(--der)} .pills i.b{background:var(--das)} .pills i.c{background:var(--die)}
 
+  .lookcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;margin-top:12px}
+  .lookcard h3{margin:0 0 2px;font-size:22px;font-weight:700}
+  .lookcard h3.art-der{color:var(--der)}
+  .lookcard h3.art-das{color:var(--das)}
+  .lookcard h3.art-die{color:var(--die)}
+  .lookform{font-size:12.5px;color:var(--muted);margin-bottom:7px}
+  .looksub{font-size:15px;color:var(--text);margin-bottom:10px;line-height:1.5}
+  .lookex{border-top:1px solid var(--line);padding-top:11px;margin-top:11px;
+    font-size:14.5px;line-height:1.6}
+  .lookex i{display:block;color:var(--en);font-style:normal;font-size:13px;margin:2px 0 9px}
+  .twobtn{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .twobtn .btn{margin:0}
+  .kindline{font-size:12.5px;color:var(--muted);margin-top:9px;display:flex;
+    align-items:center;gap:8px;flex-wrap:wrap}
+  .kindline button{background:none;border:none;padding:0;color:var(--en);
+    font-size:12.5px;font-weight:600;text-decoration:underline;font-family:inherit}
+  #q-word{min-height:52px;resize:vertical}
   .quick{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px;margin-bottom:14px}
   .quick .btn{margin-top:10px}
   .qstat{font-size:12.5px;color:var(--muted);margin-top:9px;line-height:1.5;text-align:center}

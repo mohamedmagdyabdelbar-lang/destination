@@ -80,23 +80,18 @@
 <!-- ============ ADD ============ -->
 <section id="s-add" class="hide">
   <div class="top"><button class="back" data-go="home">‹</button><h2>Add new words</h2></div>
-  <div class="modes">
-    <button class="mode on" data-mode="word">One word</button>
-    <button class="mode" data-mode="note">A note</button>
-  </div>
-
   <div class="quick" id="quick">
-    <label class="fl">GERMAN WORD OR PHRASE</label>
-    <input type="text" id="q-word" placeholder="Entscheidung · gehen · sich freuen auf" autocomplete="off" spellcheck="false">
-    <button class="btn pri" id="q-fill">✦ Fill the rest with AI</button>
+    <label class="fl">A GERMAN WORD, OR PASTE WHAT YOU LEARNED</label>
+    <textarea id="q-word" rows="2" placeholder="Entscheidung · sich freuen auf · or a whole list to organise" spellcheck="false" autocomplete="off"></textarea>
+    <div class="twobtn">
+      <button class="btn" id="q-look">Look it up</button>
+      <button class="btn pri" id="q-fill">Look up &amp; save</button>
+    </div>
+    <div class="kindline" id="q-kind"></div>
     <div class="qstat" id="q-stat"></div>
-  </div>
-  <div class="quick hide" id="qnote">
-    <label class="fl">PASTE WHAT YOU LEARNED</label>
-    <textarea id="n-text" rows="5" placeholder="Familienstand: ledig, verheiratet, geschieden, verwitwet" spellcheck="false"></textarea>
-    <button class="btn pri" id="n-go">✦ Organise and save</button>
-    <div class="qstat" id="n-stat"></div>
+    <div id="q-result"></div>
     <div id="n-preview"></div>
+    <div class="qstat hide" id="n-stat"></div>
   </div>
 
   <details id="manual-line">
