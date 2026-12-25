@@ -153,12 +153,13 @@
   .lookcard[class*="g-"] .looksub{color:var(--bg);font-weight:600}
   .lookex{border-top:1px solid var(--line);padding-top:11px;margin-top:11px;
     font-size:15px;line-height:1.6}
-  .lookex i{display:block;color:var(--en);font-style:normal;font-size:13.5px;margin:2px 0 9px}
+  .lookex i{display:block;color:var(--en);font-style:normal;font-size:13.5px;margin:4px 0 0}
   /* on a coloured card the sentences sit on their own panel so they stay readable */
   .lookcard[class*="g-"] .lookex{
     border-top:none;background:rgba(0,0,0,.52);border-radius:10px;
-    padding:12px 13px;margin-top:10px;color:#fff;
+    padding:12px 13px;margin-top:9px;color:#fff;
   }
+  .lookcard[class*="g-"] .lookex i{margin:4px 0 0}
   .lookcard[class*="g-"] .lookex i{color:#b8ebf2}
   .lookcard[class*="g-"] .act{border-color:rgba(0,0,0,.35);color:var(--bg);font-weight:700}
   .lookcard[class*="g-"] .act:disabled{opacity:.55}

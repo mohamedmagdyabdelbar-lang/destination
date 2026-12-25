@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:16";
+  var BUILD="2026-12-25 12:17";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2325,21 +2325,22 @@
     sub.className="looksub"; sub.textContent=bits.join(" · ");
     card.appendChild(sub);
 
-    if(c.ex){
+    // every sentence gets its own panel, so they never run together
+    function addExample(de, en){
+      if(!norm(de)) return;
       var ex=document.createElement("div"); ex.className="lookex";
-      var de=document.createElement("div"); de.textContent=c.ex; ex.appendChild(de);
-      if(c.exEn){ var en=document.createElement("i"); en.textContent=c.exEn; ex.appendChild(en); }
+      var d=document.createElement("div"); d.textContent=de; ex.appendChild(d);
+      if(norm(en)){ var i2=document.createElement("i"); i2.textContent=en; ex.appendChild(i2); }
       card.appendChild(ex);
     }
-    if(c.extra && hasExtra(c.extra)){
-      var more=document.createElement("div");
-      more.className="lookex";
-      (c.extra.examples||[]).slice(0,3).forEach(function(e){
-        var d=document.createElement("div"); d.textContent=e.de; more.appendChild(d);
-        if(e.en){ var i2=document.createElement("i"); i2.textContent=e.en; more.appendChild(i2); }
-      });
-      if(more.childNodes.length) card.appendChild(more);
-    }
+    var seen={};
+    addExample(c.ex, c.exEn);
+    if(norm(c.ex)) seen[fold(c.ex)]=1;
+    ((c.extra&&c.extra.examples)||[]).slice(0,4).forEach(function(e){
+      if(!e || seen[fold(e.de||"")]) return;
+      seen[fold(e.de||"")]=1;
+      addExample(e.de, e.en);
+    });
 
     var bar=document.createElement("div");
     bar.className="rdbar"; bar.style.marginTop="12px";
