@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:09";
+  var BUILD="2026-12-25 12:13";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1688,7 +1688,7 @@
   function cardFromDict(rec, w){
     return newCard({ cat:rec.cat, art:rec.art, de:rec.de||w, en:rec.en, pl:rec.pl,
                      conj:rec.conj, past:rec.past, prep:rec.prep, pattern:rec.pattern,
-                     ex:rec.ex, exEn:rec.exEn });
+                     ex:rec.ex, exEn:rec.exEn, extra:rec.extra||null });
   }
 
   /* ---- tap a word ---- */
@@ -1918,7 +1918,7 @@
         var c0=cardFromFull(r,w);
         dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
-                     form:"", _t:Date.now() });
+                     extra:c0.extra||null, form:"", _t:Date.now() });
         return c0;
       }))
         .then(function(c){
@@ -2189,7 +2189,10 @@
       + '"prep":"preposition and case it governs, e.g. auf + Akkusativ — empty if none",'
       + '"pattern":"grammatical structure — expressions only",'
       + '"ex":"one natural German example sentence at level '+level+'",'
-      + '"exEn":"English translation of that sentence","form":"what form the given word is, if it is not the dictionary form"}\n\n'
+      + '"exEn":"English translation of that sentence",'
+      + '"examples":[{"de":"","en":""}] EXACTLY 2 more sentences, both different from "ex" '
+      + 'and from each other, showing the word in different situations,'
+      + '"form":"what form the given word is, if it is not the dictionary form"}\n\n'
       + 'Every capitalised single German word is a noun: give cat "noun" and its article. '
       + '"en" is at most 4 words. "ex" is a German sentence with no English inside it, '
       + 'and "exEn" is its translation. Correct a clear misspelling in "de". '
@@ -2281,6 +2284,7 @@
                var c=cardFromFull(r, word);
                dictPut(word, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj,
                                past:c.past, prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn,
+                               extra:c.extra||null,
                                form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
                return c;
              }))
@@ -2342,7 +2346,10 @@
     bar.appendChild(mkBtn("🔊 Hear it", function(){
       sayOne((c.cat==="noun"&&c.art?c.art+" ":"")+c.de, 1);
     }));
-    if(!c.extra){
+    var x=c.extra||{};
+    var deepDone = !!(x.collocations&&x.collocations.length) || !!(x.synonyms&&x.synonyms.length)
+                || !!(x.verb&&x.verb.praesens) || !!x.trap;
+    if(!deepDone){
       var deep=mkBtn("More examples & grammar", function(){
         deep.disabled=true; deep.textContent="Fetching…";
         fetchExtra(c).then(function(r){
@@ -3073,7 +3080,7 @@
         var c0=cardFromFull(r,w);
         dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
-                     form:"", _t:Date.now() });
+                     extra:c0.extra||null, form:"", _t:Date.now() });
         return c0;
       }))
         .then(function(c){
