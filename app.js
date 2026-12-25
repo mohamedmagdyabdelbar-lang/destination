@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 11:47";
+  var BUILD="2026-12-25 11:50";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1727,7 +1727,7 @@
     }
 
     if(!gOn()){ sub.textContent = signedIn()?"Choose a model in Settings":"Sign in from Settings"; return; }
-    gJson(fullPrompt(w))
+    gJson(lookupPrompt(w))
       .then(function(r){
         var c=cardFromFull(r,w);
         var form = (r && typeof r.form==="string") ? norm(r.form) : "";
@@ -1914,7 +1914,7 @@
       var w=todo[i].word;
       btn.textContent="Looking up "+(i+1)+" of "+todo.length+"…";
       var hit=dictGet(w);
-      (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(fullPrompt(w)).then(function(r){
+      (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(lookupPrompt(w)).then(function(r){
         var c0=cardFromFull(r,w);
         dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
@@ -2275,7 +2275,7 @@
     var hit=dictGet(word);
     (hit ? Promise.resolve(cardFromDict(hit, word))
          : (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
-             .then(function(){ return gJson(fullPrompt(word)); })
+             .then(function(){ return gJson(lookupPrompt(word)); })
              .then(function(r){
                if(!r||typeof r!=="object") throw new Error("unreadable answer");
                var c=cardFromFull(r, word);
@@ -2341,6 +2341,17 @@
     bar.appendChild(mkBtn("🔊 Hear it", function(){
       sayOne((c.cat==="noun"&&c.art?c.art+" ":"")+c.de, 1);
     }));
+    if(!c.extra){
+      var deep=mkBtn("More examples & grammar", function(){
+        deep.disabled=true; deep.textContent="Fetching…";
+        fetchExtra(c).then(function(r){
+          var x=cleanExtra(r);
+          if(hasExtra(x)){ c.extra=x; showLookup(c, asked); }
+          else { deep.disabled=false; deep.textContent="Nothing more found"; }
+        }).catch(function(e){ deep.disabled=false; deep.textContent=gErr(e); });
+      });
+      bar.appendChild(deep);
+    }
     var already=live().filter(function(x){ return fold(x.de)===fold(c.de); })[0];
     if(already){
       var n=document.createElement("button");
@@ -2377,7 +2388,7 @@
       btn.textContent="Saving… "+Math.round((Date.now()-t0)/1000)+"s";
     }, 1000);
     (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
-      .then(function(){ return gJson(fullPrompt(word)); })
+      .then(function(){ return gJson(lookupPrompt(word)); })
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         draft=cardFromFull(r, word);
@@ -3000,7 +3011,7 @@
     })
     .then(function(){
       return run("C. real word lookup    ", function(){
-        return gJson(fullPrompt("Tisch")).catch(function(){});
+        return gJson(lookupPrompt("Tisch")).catch(function(){});
       }, 3);
     })
     .then(function(){
@@ -3057,7 +3068,7 @@
       var w=words[i];
       btn.textContent="Looking up "+(i+1)+" of "+words.length+"…";
       var hit=dictGet(w);
-      (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(fullPrompt(w)).then(function(r){
+      (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(lookupPrompt(w)).then(function(r){
         var c0=cardFromFull(r,w);
         dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
@@ -3130,7 +3141,7 @@
       var f=found[i], c=live().filter(function(x){ return x.id===f.id; })[0];
       btn.textContent="Checking "+(i+1)+" of "+found.length+"…";
       if(!c){ i++; return step(); }
-      gJson(fullPrompt(c.de))
+      gJson(lookupPrompt(c.de))
         .then(function(r){
           var n=cardFromFull(r, c.de);
           var changes=[];
@@ -4131,7 +4142,7 @@
     }
     var btn=$("v-add"); btn.disabled=true; btn.textContent="…";
     vStat("Looking up "+w+"…");
-    gJson(fullPrompt(w))
+    gJson(lookupPrompt(w))
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
         var c=cardFromFull(r, w);
