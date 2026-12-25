@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:24";
+  var BUILD="2026-12-25 12:29";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1759,6 +1759,7 @@
   }
 
   function fillPop(box,h,sub,c,saved,form,asked){
+    c._form = form || c._form || "";
     h.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
 
     // say plainly which word you tapped and how it relates, so a wrong answer is obvious
@@ -1771,7 +1772,7 @@
       h.insertAdjacentElement("afterend", fl);
     }
 
-    var unknown = /not recognised/i.test(form||"") || !norm(c.en);
+    var unknown = /not recognised/i.test(c._form||"") || !norm(c.en);
     if(unknown){
       var warn=document.createElement("div");
       warn.className="looksub";
@@ -2314,7 +2315,9 @@
     $("q-result").innerHTML=""; qStat("");
 
     var hit=dictGet(word);
-    (hit ? Promise.resolve(cardFromDict(hit, word))
+    (hit ? Promise.resolve((function(){
+             var cc=cardFromDict(hit, word); cc._form = hit.form || ""; return cc;
+           })())
          : (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
              .then(function(){ return gJson(lookupPrompt(word)); })
              .then(function(r){
@@ -2324,6 +2327,7 @@
                                past:c.past, prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn,
                                extra:c.extra||null,
                                form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
+               c._form = (r && typeof r.form==="string") ? norm(r.form) : "";
                return c;
              }))
       .then(function(c){ showLookup(c, word); })
@@ -2359,7 +2363,7 @@
       card.appendChild(fl);
     }
 
-    var unknown = /not recognised/i.test(form||"") || !norm(c.en);
+    var unknown = /not recognised/i.test(c._form||"") || !norm(c.en);
     if(unknown){
       var warn=document.createElement("div");
       warn.className="looksub";
@@ -4497,7 +4501,11 @@
         var hit=dictGet(st.look);
         if(qb) qb.value=st.look;
         kindOverride=""; paintKind();
-        if(hit) showLookup(cardFromDict(hit, st.look), st.look, true);
+        if(hit){
+          var cc=cardFromDict(hit, st.look);
+          cc._form = hit.form || "";
+          showLookup(cc, st.look, true);
+        }
         else if(out){ out.innerHTML=""; qStat("Press Look it up to see "+st.look+" again"); }
       }else{
         lookWord="";
