@@ -523,21 +523,22 @@
   .qadd button:disabled{opacity:.45}
   .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
   .col{border-radius:var(--r);overflow:hidden;border:1px solid;display:flex;flex-direction:column;min-height:130px}
-  .col[data-g="der"]{border-color:rgba(77,155,255,.38);background:rgba(77,155,255,.07)}
-  .col[data-g="das"]{border-color:rgba(255,95,95,.38);background:rgba(255,95,95,.07)}
-  .col[data-g="die"]{border-color:rgba(61,220,132,.38);background:rgba(61,220,132,.07)}
+  /* the whole column carries its colour, not only the head */
+  .col[data-g="der"]{border-color:rgba(77,155,255,.45);background:#21314c}
+  .col[data-g="das"]{border-color:rgba(255,95,95,.45);background:#48262c}
+  .col[data-g="die"]{border-color:rgba(61,220,132,.45);background:#1d3f31}
   .head{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 6px;font-size:15px;font-weight:750;color:var(--bg);letter-spacing:-.01em}
   .col[data-g="der"] .head{background:var(--der)}
   .col[data-g="das"] .head{background:var(--das)}
   .col[data-g="die"] .head{background:var(--die)}
   .head em{font-style:normal;font-size:11px;font-weight:650;opacity:.6;font-variant-numeric:tabular-nums}
-  .list{padding:4px}
+  .list{padding:4px;flex:1}
   .w{padding:7px 6px;border-radius:7px}
-  .w + .w{border-top:1px solid rgba(255,255,255,.055)}
-  .w:active{background:rgba(255,255,255,.05)}
+  .w + .w{border-top:1px solid rgba(255,255,255,.09)}
+  .w:active{background:rgba(255,255,255,.09)}
   .w .s{display:block;font-size:14px;font-weight:600;line-height:1.25;word-break:break-word}
-  .w .p{display:block;font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:2px;word-break:break-word}
-  .w .p:empty::before{content:"–";color:var(--faint)}
+  .w .p{display:block;font-size:11.5px;color:#a8aebd;line-height:1.3;margin-top:2px;word-break:break-word}
+  .w .p:empty::before{content:"–";color:#a8aebd;opacity:.6}
   .w .dot{float:right;font-size:10px;line-height:1.4;margin-left:3px}
   body.hp .w .p{color:transparent;background:rgba(255,255,255,.07);border-radius:3px;user-select:none}
   body.hp .w .p:empty::before{content:""}
