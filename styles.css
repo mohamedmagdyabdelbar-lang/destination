@@ -141,15 +141,27 @@
 
   .lookcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
     padding:16px;margin-top:12px}
-  .lookcard h3{margin:0 0 2px;font-size:22px;font-weight:700}
-  .lookcard h3.art-der{color:var(--der)}
-  .lookcard h3.art-das{color:var(--das)}
-  .lookcard h3.art-die{color:var(--die)}
+  /* a noun colours the whole card with its article */
+  .lookcard.g-der{background:var(--der);border-color:var(--der)}
+  .lookcard.g-das{background:var(--das);border-color:var(--das)}
+  .lookcard.g-die{background:var(--die);border-color:var(--die)}
+  .lookcard h3{margin:0 0 2px;font-size:24px;font-weight:700;color:var(--text)}
+  .lookcard[class*="g-"] h3{color:var(--bg)}
   .lookform{font-size:12.5px;color:var(--muted);margin-bottom:7px}
-  .looksub{font-size:15px;color:var(--text);margin-bottom:10px;line-height:1.5}
+  .lookcard[class*="g-"] .lookform{color:var(--bg);opacity:.75}
+  .looksub{font-size:16px;color:var(--text);margin-bottom:12px;line-height:1.5}
+  .lookcard[class*="g-"] .looksub{color:var(--bg);font-weight:600}
   .lookex{border-top:1px solid var(--line);padding-top:11px;margin-top:11px;
-    font-size:14.5px;line-height:1.6}
-  .lookex i{display:block;color:var(--en);font-style:normal;font-size:13px;margin:2px 0 9px}
+    font-size:15px;line-height:1.6}
+  .lookex i{display:block;color:var(--en);font-style:normal;font-size:13.5px;margin:2px 0 9px}
+  /* on a coloured card the sentences sit on their own panel so they stay readable */
+  .lookcard[class*="g-"] .lookex{
+    border-top:none;background:rgba(0,0,0,.52);border-radius:10px;
+    padding:12px 13px;margin-top:10px;color:#fff;
+  }
+  .lookcard[class*="g-"] .lookex i{color:#b8ebf2}
+  .lookcard[class*="g-"] .act{border-color:rgba(0,0,0,.35);color:var(--bg);font-weight:700}
+  .lookcard[class*="g-"] .act:disabled{opacity:.55}
   .twobtn{display:grid;grid-template-columns:1fr 1fr;gap:9px}
   .twobtn .btn{margin:0}
   .kindline{font-size:12.5px;color:var(--muted);margin-top:9px;display:flex;

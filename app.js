@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 11:50";
+  var BUILD="2026-12-25 12:09";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2296,11 +2296,12 @@
     var box=$("q-result");
     box.innerHTML="";
     var card=document.createElement("div");
-    card.className="lookcard";
+    // a noun carries its article colour across the whole card
+    var g=(c.cat==="noun" && /^(der|das|die)$/.test(c.art||"")) ? c.art : "";
+    card.className="lookcard"+(g?" g-"+g:"");
 
     var h=document.createElement("h3");
-    h.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
-    if(c.cat==="noun"&&c.art) h.className="art-"+c.art;
+    h.textContent=(g?c.art+" ":"")+c.de;
     card.appendChild(h);
 
     if(asked && fold(asked)!==fold(c.de)){
