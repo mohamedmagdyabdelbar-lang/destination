@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:17";
+  var BUILD="2026-12-25 12:21";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -691,7 +691,7 @@
       warmUp();
       paintKind();
       var qb=$("q-word");
-      if(qb) setTimeout(function(){ try{ qb.focus(); }catch(e){} }, 60);
+      if(qb && !navBack) setTimeout(function(){ try{ qb.focus(); }catch(e){} }, 60);
     }
     if(v==="study") renderStudy();
     if(v==="ai"){ warmUp(); renderAI(); }
@@ -2296,7 +2296,13 @@
       });
   }
 
-  function showLookup(c, asked){
+  var lookWord="";
+  function showLookup(c, asked, replaying){
+    lookWord = asked || c.de || "";
+    if(!replaying && window.history && history.pushState){
+      // so Back returns to the word you were reading, not out of the screen
+      try{ history.pushState({ v:"add", w:wordId, look:lookWord }, ""); navDepth++; }catch(e){}
+    }
     var box=$("q-result");
     box.innerHTML="";
     var card=document.createElement("div");
@@ -2370,7 +2376,7 @@
       bar.appendChild(mkBtn("+ Save as card", function(){
         cards.unshift(c); save();
         toast("Saved "+c.de);
-        $("q-word").value=""; kindOverride=""; paintKind();
+        $("q-word").value=""; kindOverride=""; lookWord=""; paintKind();
         box.innerHTML="";
         qStatCard("Saved "+c.de, c.id);
       }));
@@ -4428,6 +4434,22 @@
     if(navDepth>0) navDepth--;
     if(st.w) wordId=st.w;
     render(st.v);
+
+    if(st.v==="add"){
+      var qb=$("q-word"), out=$("q-result");
+      if(st.look){
+        var hit=dictGet(st.look);
+        if(qb) qb.value=st.look;
+        kindOverride=""; paintKind();
+        if(hit) showLookup(cardFromDict(hit, st.look), st.look, true);
+        else if(out){ out.innerHTML=""; qStat("Press Look it up to see "+st.look+" again"); }
+      }else{
+        lookWord="";
+        if(out) out.innerHTML="";
+        if(qb) qb.value="";
+        qStat(""); paintKind();
+      }
+    }
     navBack=false;
   });
 
