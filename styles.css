@@ -161,6 +161,26 @@
   }
   .lookcard[class*="g-"] .lookex i{margin:4px 0 0}
   .lookcard[class*="g-"] .lookex i{color:#b8ebf2}
+  /* the deep dive, on the lookup card */
+  .lookmore{border-top:1px solid var(--line);margin-top:13px;padding-top:13px;text-align:left}
+  .lookmore .vt{margin-bottom:12px}
+  .lookmore .xsec:last-child{margin-bottom:0}
+  .lookcard[class*="g-"] .lookmore{
+    border-top:0;background:rgba(0,0,0,.52);border-radius:10px;
+    padding:13px;margin-top:9px;
+  }
+  .lookcard[class*="g-"] .lookmore .xsec h4,
+  .lookcard[class*="g-"] .lookmore .vgrid .vp,
+  .lookcard[class*="g-"] .lookmore .vline span{color:#d4dae6}
+  .lookcard[class*="g-"] .lookmore .xrow b.de,
+  .lookcard[class*="g-"] .lookmore .vgrid b,
+  .lookcard[class*="g-"] .lookmore .vline b{color:#fff}
+  .lookcard[class*="g-"] .lookmore .xrow b.op,
+  .lookcard[class*="g-"] .lookmore .xrow span,
+  .lookcard[class*="g-"] .lookmore .vtag{color:#d8dde6}
+  .lookcard[class*="g-"] .lookmore .vt{background:transparent;border-color:rgba(255,255,255,.16)}
+  .lookcard[class*="g-"] .lookmore .vtag{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)}
+  .lookcard[class*="g-"] .lookmore .xtrap{color:#ffd79a;border-color:rgba(255,215,154,.42)}
   .lookcard[class*="g-"] .act{border-color:rgba(0,0,0,.35);color:var(--bg);font-weight:700}
   .lookcard[class*="g-"] .act:disabled{opacity:.55}
   .twobtn{display:grid;grid-template-columns:1fr 1fr;gap:9px}

@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 20:44";
+  var BUILD="2026-12-27 20:47";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2347,6 +2347,33 @@
   }
 
   var lookWord="";
+  // everything the deep dive returned — grammar included — on the lookup card
+  function lookMore(c){
+    var x=c.extra; if(!x) return null;
+    var box=document.createElement("div"); box.className="lookmore";
+    var vt=verbTable(c); if(vt) box.appendChild(vt);
+    if(x.collocations && x.collocations.length){
+      var sc=sect("Expressions you will meet");
+      x.collocations.forEach(function(e){ if(e&&e.de) sc.appendChild(pair(e.de, e.en)); });
+      box.appendChild(sc);
+    }
+    if((x.synonyms&&x.synonyms.length)||(x.opposites&&x.opposites.length)){
+      var ss=sect("Related words");
+      (x.synonyms||[]).forEach(function(e){ if(e&&e.de) ss.appendChild(pair(e.de, e.note)); });
+      (x.opposites||[]).forEach(function(e){ if(e&&e.de) ss.appendChild(pair("↔ "+e.de, e.note, "op")); });
+      box.appendChild(ss);
+    }
+    if(x.contexts && x.contexts.length){
+      var sx=sect("Other contexts");
+      x.contexts.forEach(function(e){ if(e&&e.where) sx.appendChild(pair(e.where, e.note)); });
+      box.appendChild(sx);
+    }
+    if(x.trap){
+      var t=document.createElement("div"); t.className="xtrap"; t.textContent=x.trap; box.appendChild(t);
+    }
+    return box.childNodes.length ? box : null;
+  }
+
   function showLookup(c, asked, replaying){
     lookWord = asked || c.de || "";
     if(!replaying && window.history && history.pushState){
@@ -2408,11 +2435,14 @@
     var seen={};
     addExample(c.ex, c.exEn);
     if(norm(c.ex)) seen[fold(c.ex)]=1;
-    ((c.extra&&c.extra.examples)||[]).slice(0,4).forEach(function(e){
+    ((c.extra&&c.extra.examples)||[]).slice(0,7).forEach(function(e){
       if(!e || seen[fold(e.de||"")]) return;
       seen[fold(e.de||"")]=1;
       addExample(e.de, e.en);
     });
+
+    var more=lookMore(c);
+    if(more) card.appendChild(more);
 
     var bar=document.createElement("div");
     bar.className="rdbar"; bar.style.marginTop="12px";
@@ -2427,6 +2457,8 @@
         deep.disabled=true; deep.textContent="Fetching…";
         fetchExtra(c).then(function(r){
           var x=cleanExtra(r);
+          var had=(c.extra&&c.extra.examples)||[];          // keep what is already on screen
+          x.examples=cleanExamples(had.concat(x.examples||[]));
           if(hasExtra(x)){ c.extra=x; showLookup(c, asked); }
           else { deep.disabled=false; deep.textContent="Nothing more found"; }
         }).catch(function(e){ deep.disabled=false; deep.textContent=gErr(e); });
@@ -2554,6 +2586,15 @@
       + '"synonyms":[{"de":"word","note":"how it differs, max 8 words"}] up to 3,'
       + '"opposites":[{"de":"word","note":"max 6 words"}] up to 2,'
       + '"contexts":[{"where":"a situation or field","note":"what it means there, max 12 words"}] up to 3,'
+      + (c.cat==="verb"
+          ? '"verb":{"praesens":{"ich":"","du":"","er":"","wir":"","ihr":"","sie":""},'
+            + '"praeteritum":"the ich form","perfekt":"ich habe/bin + participle",'
+            + '"kasus":"Akkusativ, Dativ, Akkusativ und Dativ, or empty if it takes no object",'
+            + '"separable":true or false,"reflexive":true or false},'
+          : '')
+      + (c.cat==="noun"
+          ? '"noun":{"plural":"die ...","genitiv":"des ..."},'
+          : '')
       + '"trap":"the single mistake learners make with this word, one sentence"}\n'
       + 'Leave a list empty if there is genuinely nothing worth saying. Plain text inside the JSON, no markdown.';
   }
