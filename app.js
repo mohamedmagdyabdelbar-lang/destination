@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 20:31";
+  var BUILD="2026-12-27 20:44";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2261,7 +2261,8 @@
 
 
   /* ---- one box: the app works out whether it is a word or a note ---- */
-  var kindOverride="";          // "word" or "note" when you have corrected it
+  var kindOverride="", kindFor=null;   // "word" or "note" when you have corrected it
+  function setKind(k){ kindOverride=k||""; kindFor = k ? $("q-word").value : null; }
 
   function looksLikeNote(t){
     t=String(t||"").trim();                       // a trailing Enter is not a second line
@@ -2274,8 +2275,10 @@
     return words.length > 6;                      // longer than a phrase
   }
   function currentKind(){
-    if(kindOverride) return kindOverride;
-    return looksLikeNote($("q-word").value) ? "note" : "word";
+    var t=$("q-word").value;
+    if(kindOverride && kindFor===t) return kindOverride;   // the text changed: the override is stale
+    if(kindOverride) setKind("");
+    return looksLikeNote(t) ? "note" : "word";
   }
   function paintKind(){
     var el=$("q-kind"); if(!el) return;
@@ -2289,7 +2292,7 @@
     var sw=document.createElement("button");
     sw.textContent = kind==="note" ? "Treat as a word" : "Treat as a note";
     sw.addEventListener("click", function(){
-      kindOverride = kind==="note" ? "word" : "note";
+      setKind(kind==="note" ? "word" : "note");
       paintKind();
     });
     el.appendChild(sw);
@@ -2297,6 +2300,7 @@
 
   // show what the word means without putting it in the deck
   function lookOnly(){
+    var np=$("n-preview"); if(np) np.innerHTML="";     // a note preview must not sit under a lookup
     var word=norm($("q-word").value);
     if(!word){ $("q-word").focus(); return; }
     if(currentKind()==="note"){ addNote(true); return; }   // preview the note instead
@@ -2438,7 +2442,7 @@
       bar.appendChild(mkBtn("+ Save as card", function(){
         cards.unshift(c); save();
         toast("Saved "+c.de);
-        $("q-word").value=""; kindOverride=""; lookWord=""; paintKind();
+        $("q-word").value=""; setKind(""); lookWord=""; paintKind();
         box.innerHTML="";
         qStatCard("Saved "+c.de, c.id);
       }));
@@ -2477,7 +2481,7 @@
         if(draft.cat==="noun" && !draft.aiArt && gOn()) verifyArticle(draft.id);
         // the deep dive came with the card; no second request
         editing=true; justAdded=true;
-        $("q-word").value=""; lastLookup=""; kindOverride="";
+        $("q-word").value=""; lastLookup=""; setKind("");
         openForm();
         toast("Saved — check it below");
       })
@@ -2494,7 +2498,7 @@
     if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); clearTimeout(lookupTimer); lookOnly(); }
   });
   on("q-word", "input", function(){
-    kindOverride="";
+    setKind("");
     paintKind();
     if(!norm(this.value)){ lastLookup=""; qStat(""); $("q-result").innerHTML=""; }
   });
@@ -2863,13 +2867,18 @@
   // take a tutor answer into the note organiser, where it becomes cards
   function noteFromText(text){
     if(!gOn()){ toast(signedIn()?"Choose a model in Settings":"Sign in from Settings"); return; }
+    var t=String(text||"").slice(0,4000);
     go("add");
-    kindOverride="note";
     var box=$("q-word");
-    if(box){ box.value=String(text||"").slice(0,4000); }
-    paintKind();
-    toast("Organising this answer…");
-    addNote();
+    if(box){ box.value=t; }
+    if(looksLikeNote(t)){
+      setKind("note"); paintKind();
+      toast("Organising this answer…");
+      addNote();
+    }else{
+      setKind(""); paintKind();          // one word or a short phrase: look it up properly
+      lookOnly();
+    }
   }
 
   var pending=null, noteForced=false;
@@ -2986,7 +2995,7 @@
   // Add left the nav bar, so every screen keeps a route to it
   ["study-add","ai-add","text-add"].forEach(function(id){
     on(id, "click", function(){
-      kindOverride="";
+      setKind("");
       go("add");
       var q=$("q-word"); if(q){ q.value=""; q.focus(); }
     });
@@ -3101,7 +3110,7 @@
     });
   });
   on("fab", "click", function(){
-    kindOverride="";
+    setKind("");
     go("add");
     var q=$("q-word"); if(q){ q.value=""; q.focus(); }
   });
@@ -4504,7 +4513,7 @@
       if(st.look){
         var hit=dictGet(st.look);
         if(qb) qb.value=st.look;
-        kindOverride=""; paintKind();
+        setKind(""); paintKind();
         if(hit){
           var cc=cardFromDict(hit, st.look);
           cc._form = hit.form || "";
