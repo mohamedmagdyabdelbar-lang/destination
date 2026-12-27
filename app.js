@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 21:19";
+  var BUILD="2026-12-27 21:43";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -530,14 +530,21 @@
   }
 
   var lastMs=0;
+  var FN_TIMEOUT=45000;   // past this the request is not coming back; free the app
   function fnCall(body, opts){
     callLog.push(Date.now());
     var t0=Date.now();
     opts=opts||{};
+    var ctl=null, timer=null, timedOut=false, signal=opts.signal;
+    if(!signal && typeof AbortController==="function"){
+      ctl=new AbortController(); signal=ctl.signal;
+      timer=setTimeout(function(){ timedOut=true; try{ ctl.abort(); }catch(e){} }, FN_TIMEOUT);
+    }
+    function stopTimer(){ if(timer){ clearTimeout(timer); timer=null; } }
     return authFetch(fnUrl(), {
       method:"POST",
       body: JSON.stringify(body),
-      signal: opts.signal
+      signal: signal
     }).then(function(r){
       return r.json().catch(function(){ return null; }).then(function(j){
         if(!r.ok){
@@ -550,6 +557,10 @@
         lastMs=Date.now()-t0;
         return j;
       });
+    }).then(function(j){ stopTimer(); return j; }, function(e){
+      stopTimer();
+      if(timedOut) throw new Error("No answer after "+Math.round(FN_TIMEOUT/1000)+"s. The free tier is busy … try again.");
+      throw e;
     });
   }
 
@@ -1783,13 +1794,8 @@
       warn.className="looksub";
       warn.textContent="Not a German word the dictionary knows. Check the spelling — "
                      + "umlauts matter (ä, ö, ü) and so do compound joins.";
-      card.appendChild(warn);
-      var again=mkBtn("Edit and try again", function(){
-        var qb=$("q-word"); if(qb){ qb.focus(); qb.setSelectionRange(qb.value.length, qb.value.length); }
-      });
-      again.style.marginTop="10px";
-      card.appendChild(again);
-      box.appendChild(card);
+      sub.textContent="";
+      box.appendChild(warn);     // this popup has box/h/sub — there is no card element here
       return;                                  // no Save, no Hear, no deep dive
     }
 
@@ -2303,6 +2309,13 @@
     el.appendChild(sw);
   }
 
+  // while one button is working the other must not look pressable
+  function lockLookup(on){
+    var l=$("q-look"), f=$("q-fill");
+    if(l){ l.disabled=on; if(!on) l.textContent="Look it up"; }
+    if(f){ f.disabled=on; if(!on) f.textContent="Look up & save"; }
+  }
+
   // show what the word means without putting it in the deck
   function lookOnly(){
     var np=$("n-preview"); if(np) np.innerHTML="";     // a note preview must not sit under a lookup
@@ -2315,17 +2328,16 @@
                       :"Sign in from Settings, or add it manually below.", true);
       return;
     }
-    var hint=waitHint();
-    if(hint) qStat(hint);
     looking=true;
-    var btn=$("q-look"); btn.disabled=true;
+    var btn=$("q-look"); lockLookup(true);
     var t0=Date.now();
     var tick=setInterval(function(){
       var secs=Math.round((Date.now()-t0)/1000);
       btn.textContent="Looking… "+secs+"s";
       if(secs===8) qStat("Still waiting. "+(waitHint()||"The free tier is busy — it will arrive."));
     }, 1000);
-    $("q-result").innerHTML=""; qStat("");
+    $("q-result").innerHTML="";
+    qStat(waitHint());          // set last: the old order wiped it immediately
 
     var hit=dictGet(word);
     (hit ? Promise.resolve((function(){
@@ -2347,7 +2359,7 @@
       .catch(function(e){ qStat(gErr(e), true); })
       .then(function(){
         clearInterval(tick);
-        looking=false; btn.disabled=false; btn.textContent="Look it up";
+        looking=false; lockLookup(false);
       });
   }
 
@@ -2513,7 +2525,7 @@
       return;
     }
     lastLookup=word; looking=true;
-    var btn=$("q-fill"); btn.disabled=true; btn.textContent="Looking it up…"; qStat("");
+    var btn=$("q-fill"); lockLookup(true); btn.textContent="Looking it up…"; qStat("");
 
     var t0=Date.now();
     var tick=setInterval(function(){
@@ -2521,11 +2533,20 @@
       btn.textContent="Saving… "+secs+"s";
       if(secs===8) qStat("Still waiting. "+(waitHint()||"The free tier is busy — it will arrive."));
     }, 1000);
-    (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
-      .then(function(){ return gJson(lookupPrompt(word)); })
+    var cached=dictGet(word);
+    (cached ? Promise.resolve(null)
+            : (knownModels().length ? Promise.resolve() : listModels().catch(function(){}))
+                .then(function(){ return gJson(lookupPrompt(word)); }))
       .then(function(r){
-        if(!r||typeof r!=="object") throw new Error("unreadable answer");
-        draft=cardFromFull(r, word);
+        if(cached){ draft=cardFromDict(cached, word); }
+        else{
+          if(!r||typeof r!=="object") throw new Error("unreadable answer");
+          draft=cardFromFull(r, word);
+          dictPut(word, { cat:draft.cat, art:draft.art, de:draft.de, en:draft.en, pl:draft.pl,
+                          conj:draft.conj, past:draft.past, prep:draft.prep, pattern:draft.pattern,
+                          ex:draft.ex, exEn:draft.exEn, extra:draft.extra||null,
+                          form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
+        }
         var dup=live().filter(function(x){ return fold(x.de)===fold(draft.de) && x.cat===draft.cat; })[0];
         if(dup){ qStatCard(draft.de+" is already saved", dup.id); return; }
         cards.unshift(draft); save();          // saved straight away — nothing to lose
@@ -2539,7 +2560,7 @@
       .catch(function(e){ qStat(gErr(e)+" (after "+Math.round((Date.now()-t0)/1000)+"s)", true); })
       .then(function(){
         clearInterval(tick);
-        looking=false; btn.disabled=false; btn.textContent="Look up & save";
+        looking=false; lockLookup(false);
       });
   }
   on("q-fill", "click", function(){ aiFill(false); });
