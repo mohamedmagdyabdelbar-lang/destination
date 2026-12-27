@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-25 12:31";
+  var BUILD="2026-12-27 20:31";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2264,10 +2264,14 @@
   var kindOverride="";          // "word" or "note" when you have corrected it
 
   function looksLikeNote(t){
-    t=String(t||"");
-    if(/\n/.test(t)) return true;                 // more than one line
-    if(/[:;]|,\s*\S+\s*,/.test(t)) return true;   // a heading or a list
-    return norm(t).split(/\s+/).length > 6;       // longer than a phrase
+    t=String(t||"").trim();                       // a trailing Enter is not a second line
+    if(!t) return false;
+    var words=t.split(/\s+/);
+    if(words.length===1) return false;            // one word is always a word
+    if(/\n/.test(t)) return true;                 // a real line break inside the text
+    if(/[:;]/.test(t)) return true;               // a heading
+    if(/,\s*\S+\s*,/.test(t)) return true;       // a list of three or more
+    return words.length > 6;                      // longer than a phrase
   }
   function currentKind(){
     if(kindOverride) return kindOverride;
