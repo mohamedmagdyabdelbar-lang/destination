@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 20:47";
+  var BUILD="2026-12-27 21:09";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2444,8 +2444,22 @@
     var more=lookMore(c);
     if(more) card.appendChild(more);
 
+    if(localStorage.getItem("gvt-en")==="1") card.classList.add("showen");
+
     var bar=document.createElement("div");
     bar.className="rdbar"; bar.style.marginTop="12px";
+    var enb=mkBtn("", function(){
+      var on=card.classList.toggle("showen");
+      localStorage.setItem("gvt-en", on?"1":"0");
+      paintEn();
+    });
+    function paintEn(){
+      var on=card.classList.contains("showen");
+      enb.textContent = on ? "Hide EN" : "Show EN";
+      enb.classList.toggle("done", on);
+    }
+    paintEn();
+    bar.appendChild(enb);
     bar.appendChild(mkBtn("🔊 Hear it", function(){
       sayOne((c.cat==="noun"&&c.art?c.art+" ":"")+c.de, 1);
     }));

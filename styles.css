@@ -161,6 +161,14 @@
   }
   .lookcard[class*="g-"] .lookex i{margin:4px 0 0}
   .lookcard[class*="g-"] .lookex i{color:#b8ebf2}
+  /* English on the lookup card stays hidden until you ask for it */
+  .lookcard .lookex i{display:none}
+  .lookcard.showen .lookex i{display:block}
+  .lookcard .lookmore .xrow span{display:none}
+  .lookcard.showen .lookmore .xrow span{display:block}
+  .lookcard .lookmore .xtrap{display:none}
+  .lookcard.showen .lookmore .xtrap{display:block}
+  .lookcard[class*="g-"] .act.done{background:rgba(0,0,0,.52);color:#fff;border-color:transparent}
   /* the deep dive, on the lookup card */
   .lookmore{border-top:1px solid var(--line);margin-top:13px;padding-top:13px;text-align:left}
   .lookmore .vt{margin-bottom:12px}
