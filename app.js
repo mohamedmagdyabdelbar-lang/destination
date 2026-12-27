@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 21:09";
+  var BUILD="2026-12-27 21:19";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -123,6 +123,7 @@
       ease:typeof o.ease==="number"?o.ease:2.5, ivl:o.ivl||0,
       due:o.due||Date.now(), seen:o.seen||0,
       deleted:!!o.deleted, aiArt:o.aiArt||"", extra:o.extra||null, topic:o.topic||"",
+      mine:o.mine||"",
       upd:o.upd||Date.now()
     };
   }
@@ -1148,6 +1149,7 @@
     }
     h+=ta("EXAMPLE SENTENCE","x-ex",c.ex,"a German sentence using the word");
     h+=ta("TRANSLATION","x-exEn",c.exEn,"its English translation");
+    h+=ta("MY NOTE","x-mine",c.mine,"anything you want to remember \u2014 a trick, where you met it, how it differs from a word you confuse it with");
     return h;
   }
   function wireForm(){
@@ -1169,6 +1171,8 @@
     draft.star=!draft.star; this.classList.toggle("on",draft.star); this.textContent=draft.star?"★":"☆";
   });
   function val(id){ var e=$(id); return e?norm(e.value):""; }
+  // your own note keeps its line breaks; norm() would flatten them
+  function rawVal(id){ var e=$(id); return e?String(e.value||"").replace(/\r/g,"").trim():""; }
 
   function saveForm(){
     var de=val("x-de"); if(!de){ var e=$("x-de"); if(e) e.focus(); return; }
@@ -1176,6 +1180,7 @@
     draft.en=val("x-en"); draft.pl=cap(val("x-pl"));
     draft.conj=val("x-conj"); draft.past=val("x-past"); draft.prep=val("x-prep");
     draft.pattern=val("x-pattern"); draft.ex=val("x-ex"); draft.exEn=val("x-exEn");
+    draft.mine=rawVal("x-mine");
     touch(draft);
     if(editing){
       for(var i=0;i<cards.length;i++){ if(cards[i].id===draft.id){ cards[i]=draft; break; } }
@@ -3514,6 +3519,10 @@
       if(c.exEn){ var d2=document.createElement("span"); d2.textContent=c.exEn; ex.appendChild(d2); }
       b.appendChild(ex);
     }
+    if(c.mine){
+      var mn=document.createElement("div"); mn.className="mine"; mn.textContent=c.mine;
+      b.appendChild(mn);
+    }
 
     var sv=document.createElement("div");
     // a row is on the server once its own upd has been included in a successful push
@@ -3662,6 +3671,7 @@
         +'<div class="en">'+(c.en?esc(c.en):'<span style="color:var(--faint)">no meaning saved</span>')+'</div>'
         +'<div class="meta">'+backMeta(c)+'</div>'
         +(c.ex?'<div class="ex">'+esc(c.ex)+(c.exEn?'<i>'+esc(c.exEn)+'</i>':'')+'</div>':'')
+        +(c.mine?'<div class="mine">'+esc(c.mine)+'</div>':'')
         +'</div>';
       h+='<div class="cardtools"><button id="say">🔊 Hear it</button>'
         +'<button id="more">'+(c.extra?"📖 Mehr":"✦ Explore")+'</button>'

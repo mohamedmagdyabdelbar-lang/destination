@@ -497,6 +497,13 @@
   .sxr b{display:block;font-size:14.5px;font-weight:600;color:var(--text);line-height:1.5}
   .sxen{display:none;font-size:12px;color:var(--faint);margin-top:2px;line-height:1.4}
   .sx.showen .sxen{display:block}
+  /* your own note on a card */
+  .mine{
+    margin-top:12px;padding:10px 12px;border-radius:9px;text-align:left;
+    background:rgba(124,92,255,.12);border-left:2px solid var(--accent);
+    font-size:13px;line-height:1.55;color:var(--text);white-space:pre-wrap;
+  }
+  .wdex + .mine{margin-top:10px}
   .cardtools{display:flex;gap:7px;margin-bottom:10px}
   .cardtools button{flex:1;padding:10px 4px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:600}
   .grades{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
