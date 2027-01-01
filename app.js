@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2026-12-27 21:43";
+  var BUILD="2027-01-01 17:30";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -79,6 +79,7 @@
       title:o.title||"Note", summary:o.summary||"",
       sections:Array.isArray(o.sections)?o.sections:[],
       raw:o.raw||"", wordIds:Array.isArray(o.wordIds)?o.wordIds:[],
+      lesson:!!o.lesson,
       ts:o.ts||Date.now(), upd:o.upd||Date.now(), deleted:!!o.deleted
     };
   }
@@ -2307,21 +2308,31 @@
       paintKind();
     });
     el.appendChild(sw);
+    paintButtons();
   }
 
   // while one button is working the other must not look pressable
   function lockLookup(on){
     var l=$("q-look"), f=$("q-fill");
-    if(l){ l.disabled=on; if(!on) l.textContent="Look it up"; }
-    if(f){ f.disabled=on; if(!on) f.textContent="Look up & save"; }
+    if(l) l.disabled=on;
+    if(f) f.disabled=on;
+    if(!on) paintButtons();
+  }
+
+  // a pasted lesson and a single word need different buttons
+  function paintButtons(){
+    var l=$("q-look"), f=$("q-fill");
+    var isNote = !!$("q-word").value.trim() && currentKind()==="note";
+    if(l) l.textContent = isNote ? "Save as lesson" : "Look it up";
+    if(f) f.textContent = isNote ? "Organise with AI" : "Look up & save";
   }
 
   // show what the word means without putting it in the deck
   function lookOnly(){
-    var np=$("n-preview"); if(np) np.innerHTML="";     // a note preview must not sit under a lookup
+    if(currentKind()==="note"){ saveLesson(); return; }   // paste kept word for word, no AI
+    var np=$("n-preview"); if(np) np.innerHTML="";
     var word=norm($("q-word").value);
     if(!word){ $("q-word").focus(); return; }
-    if(currentKind()==="note"){ addNote(true); return; }   // preview the note instead
     if(looking) return;
     if(!gOn()){
       qStat(signedIn()?"Choose a model in Settings, or add it manually below."
@@ -2962,6 +2973,137 @@
     }
   }
 
+  /* ============ lessons: a pasted note kept exactly as written ============ */
+
+  // markdown -> DOM. Builds nodes, never innerHTML, so pasted text cannot inject markup.
+  function mdInline(el, s){
+    s=String(s==null?"":s);
+    var re=/(!?)\[([^\]]*)\]\(([^)\s]+)[^)]*\)|\*\*([^*]+)\*\*|__([^_]+)__|(?:^|(?=\W))\*([^*\n]+)\*(?=\W|$)|`([^`]+)`/g;
+    var last=0, m;
+    while((m=re.exec(s))){
+      if(m.index>last) el.appendChild(document.createTextNode(s.slice(last,m.index)));
+      if(m[3]!==undefined){
+        if(m[1]==="!"){
+          var cap=document.createElement("em"); cap.className="mdimg";
+          cap.textContent=m[2]?("[image: "+m[2]+"]"):"[image]";
+          el.appendChild(cap);
+        }else{
+          var a=document.createElement("a");
+          a.href=m[3]; a.target="_blank"; a.rel="noopener noreferrer";
+          a.textContent=m[2]||m[3];
+          el.appendChild(a);
+        }
+      }
+      else if(m[4]||m[5]){ var b=document.createElement("b"); b.textContent=m[4]||m[5]; el.appendChild(b); }
+      else if(m[6]){ var i=document.createElement("i"); i.textContent=m[6]; el.appendChild(i); }
+      else if(m[7]){ var c=document.createElement("code"); c.textContent=m[7]; el.appendChild(c); }
+      last=re.lastIndex;
+    }
+    if(last<s.length) el.appendChild(document.createTextNode(s.slice(last)));
+    return el;
+  }
+  function mdCells(line){
+    return line.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(x){ return x.trim(); });
+  }
+  var MDSEP=/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+  function mdRender(text){
+    var frag=document.createDocumentFragment();
+    var lines=String(text||"").replace(/\r/g,"").split("\n");
+    var i=0, para=[];
+    function flushPara(){
+      if(!para.length) return;
+      var p=document.createElement("p"); p.className="mdp";
+      mdInline(p, para.join(" "));
+      frag.appendChild(p); para=[];
+    }
+    while(i<lines.length){
+      var ln=lines[i];
+      if(!ln.trim()){ flushPara(); i++; continue; }
+
+      var h=ln.match(/^(#{1,6})\s+(.*)$/);
+      if(h){ flushPara();
+        var lvl=Math.min(h[1].length,6);
+        var el=document.createElement(lvl<3?"h3":"h4");
+        el.className="mdh mdh"+lvl;
+        mdInline(el, h[2].replace(/\\\./g,".").trim());
+        frag.appendChild(el); i++; continue; }
+
+      if(/^\s*(?:---|\*\*\*|___)\s*$/.test(ln)){ flushPara();
+        frag.appendChild(document.createElement("hr")); i++; continue; }
+
+      if(ln.indexOf("|")>-1 && i+1<lines.length && MDSEP.test(lines[i+1])){
+        flushPara();
+        var head=mdCells(ln); i+=2;
+        var wrap=document.createElement("div"); wrap.className="mdtw";
+        var tb=document.createElement("table"); tb.className="mdt";
+        var thead=document.createElement("thead"), hr=document.createElement("tr");
+        head.forEach(function(c){ var th=document.createElement("th"); mdInline(th,c); hr.appendChild(th); });
+        thead.appendChild(hr); tb.appendChild(thead);
+        var body=document.createElement("tbody");
+        while(i<lines.length && lines[i].indexOf("|")>-1 && lines[i].trim()){
+          var tr=document.createElement("tr");
+          mdCells(lines[i]).forEach(function(c){ var td=document.createElement("td"); mdInline(td,c); tr.appendChild(td); });
+          body.appendChild(tr); i++;
+        }
+        tb.appendChild(body); wrap.appendChild(tb); frag.appendChild(wrap); continue;
+      }
+
+      var li=ln.match(/^\s*(?:[-*+]|\d+[.)])\s+(.*)$/);
+      if(li){ flushPara();
+        var ordered=/^\s*\d/.test(ln);
+        var list=document.createElement(ordered?"ol":"ul"); list.className="mdl";
+        while(i<lines.length){
+          var m2=lines[i].match(/^\s*(?:[-*+]|\d+[.)])\s+(.*)$/);
+          if(!m2){
+            if(!lines[i].trim()){                       // a blank line between bullets keeps the list
+              var j=i; while(j<lines.length && !lines[j].trim()) j++;
+              if(j<lines.length && /^\s*(?:[-*+]|\d+[.)])\s+/.test(lines[j])
+                 && (/^\s*\d/.test(lines[j])===ordered)){ i=j; continue; }
+              i++;
+            }
+            break;
+          }
+          var item=document.createElement("li");
+          mdInline(item, m2[1].replace(/^\\\./,"").trim());
+          list.appendChild(item); i++;
+        }
+        frag.appendChild(list); continue; }
+
+      para.push(ln.trim()); i++;
+    }
+    flushPara();
+    return frag;
+  }
+
+  // the first heading, or the first real line, becomes the title you search for
+  function lessonTitle(text){
+    var lines=String(text||"").replace(/\r/g,"").split("\n");
+    for(var i=0;i<lines.length;i++){
+      var l=lines[i].trim();
+      if(!l) continue;
+      var h=l.match(/^#{1,6}\s+(.*)$/);
+      var t=(h?h[1]:l).replace(/\\\./g,".").replace(/^\d+[.)]\s*/,"")
+                      .replace(/[*_`#]/g,"").replace(/\s+/g," ").trim();
+      if(t) return t.length>90 ? t.slice(0,88).trim()+"…" : t;
+    }
+    return "Lesson";
+  }
+
+  // save exactly what was pasted: no AI, nothing shortened, nothing reorganised
+  function saveLesson(){
+    var text=rawVal("q-word");
+    if(!text){ $("q-word").focus(); return; }
+    var n=newNote({ title:lessonTitle(text), summary:"", sections:[],
+                    raw:text, wordIds:[], lesson:true });
+    notes.unshift(n);
+    save();
+    $("q-word").value=""; setKind(""); paintKind();
+    $("n-preview").innerHTML=""; $("q-result").innerHTML="";
+    toast("Lesson saved");
+    openNote(n.id);
+  }
+
   var pending=null, noteForced=false;
 
   function addNote(previewOnly){
@@ -2969,21 +3111,20 @@
     if(!text){ $("q-word").focus(); return; }
     if(!gOn()){ nStat(signedIn()?"Choose a model in Settings first":"Sign in from Settings first", true); return; }
     var btn=$(previewOnly ? "q-look" : "q-fill");
-    var label=previewOnly ? "Look it up" : "Look up & save";
     if(btn){ btn.disabled=true; btn.textContent="Organising…"; }
     nStat(""); $("n-preview").innerHTML=""; $("q-result").innerHTML="";
     $("n-stat").classList.remove("hide");
     gJson(notePrompt(text))
       .then(function(r){
         if(!r||typeof r!=="object") throw new Error("unreadable answer");
-        pending={ raw:text, title:norm(String(r.title||"Note")),
+        pending={ raw:rawVal("q-word")||text, title:norm(String(r.title||"Note")),
                   summary:norm(String(r.summary||"")),
                   sections:(r.sections||[]).filter(function(x){ return x&&(x.heading||x.lines); }),
                   words:(r.words||[]).filter(function(w){ return w&&w.de; }) };
         drawPreview();
       })
       .catch(function(e){ nStat(gErr(e), true); })
-      .then(function(){ if(btn){ btn.disabled=false; btn.textContent=label; } });
+      .then(function(){ if(btn){ btn.disabled=false; } paintButtons(); });
   }
 
   // nothing is stored until this is approved
@@ -3383,36 +3524,69 @@
     box.appendChild(bar);
   }
 
+  var noteQuery="";
+
   function renderNotes(){
     var b=$("notes-body"); b.innerHTML="";
     var n = noteId ? liveNotes().filter(function(x){ return x.id===noteId; })[0] : null;
 
     if(!n){
       noteId=null;
-      var list=liveNotes().sort(function(a,b2){ return b2.ts-a.ts; });
-      if(!list.length){
-        b.innerHTML='<div class="empty">No notes yet.<br><br>'
-          +'Go to Add → A note, paste something you just learned, and the AI will tidy it '
-          +'and turn the words into cards.</div>'
-          +'<button class="btn pri" data-go="add">Add a note</button>';
+      var all=liveNotes().sort(function(a,b2){ return b2.ts-a.ts; });
+      if(!all.length){
+        b.innerHTML='<div class="empty">Nothing saved yet.<br><br>'
+          +'Go to Add, paste a lesson, then press <b>Save as lesson</b> to keep it '
+          +'exactly as written \u2014 or <b>Organise with AI</b> to have it tidied into cards.</div>'
+          +'<button class="btn pri" data-go="add">Add something</button>';
         return;
       }
-      list.forEach(function(x){
-        var btn=document.createElement("button");
-        btn.className="nt";
-        var t=document.createElement("b"); t.textContent=x.title; btn.appendChild(t);
-        if(x.summary){ var sm=document.createElement("span"); sm.textContent=x.summary; btn.appendChild(sm); }
-        var meta=document.createElement("em");
-        meta.textContent=x.wordIds.length+" word"+(x.wordIds.length===1?"":"s");
-        btn.appendChild(meta);
-        btn.addEventListener("click", function(){ openNote(x.id); });
-        b.appendChild(btn);
-      });
+
+      var sb=document.createElement("input");
+      sb.className="nsearch"; sb.type="search"; sb.value=noteQuery;
+      sb.placeholder="Search lessons and notes\u2026";
+      b.appendChild(sb);
+
+      var listBox=document.createElement("div");
+      b.appendChild(listBox);
+
+      function draw(){
+        listBox.innerHTML="";
+        var q=fold(noteQuery);
+        var list = q ? all.filter(function(x){
+          return fold(x.title).indexOf(q)>-1 || fold(x.raw||"").indexOf(q)>-1
+              || fold(x.summary||"").indexOf(q)>-1;
+        }) : all;
+        if(!list.length){
+          var no=document.createElement("div"); no.className="empty";
+          no.textContent="Nothing matches \u201c"+noteQuery+"\u201d.";
+          listBox.appendChild(no); return;
+        }
+        list.forEach(function(x){
+          var btn=document.createElement("button");
+          btn.className="nt"+(x.lesson?" lesson":"");
+          if(x.lesson){
+            var tag=document.createElement("em"); tag.className="ntag"; tag.textContent="LESSON";
+            btn.appendChild(tag);
+          }
+          var t=document.createElement("b"); t.textContent=x.title; btn.appendChild(t);
+          var sub=x.summary || (x.raw||"").replace(/[#*|>_`-]/g," ").replace(/\s+/g," ").trim().slice(0,110);
+          if(sub){ var sm=document.createElement("span"); sm.textContent=sub; btn.appendChild(sm); }
+          var meta=document.createElement("em");
+          meta.textContent = x.lesson
+            ? (String(x.raw||"").split(/\s+/).filter(Boolean).length+" words")
+            : (x.wordIds.length+" card"+(x.wordIds.length===1?"":"s"));
+          btn.appendChild(meta);
+          btn.addEventListener("click", function(){ openNote(x.id); });
+          listBox.appendChild(btn);
+        });
+      }
+      sb.addEventListener("input", function(){ noteQuery=sb.value; draw(); });
+      draw();
       return;
     }
 
     var back=document.createElement("button");
-    back.className="act"; back.textContent="‹ All notes"; back.style.marginBottom="12px";
+    back.className="act"; back.textContent="\u2039 All lessons"; back.style.marginBottom="12px";
     back.addEventListener("click", function(){ noteId=null; renderNotes(); });
     b.appendChild(back);
 
@@ -3421,72 +3595,114 @@
     if(n.summary){ var s2=document.createElement("div"); s2.className="wden"; s2.textContent=n.summary; h.appendChild(s2); }
     b.appendChild(h);
 
-    (n.sections||[]).forEach(function(sec){
-      var d=document.createElement("div"); d.className="nsec";
-      if(sec.heading){ var hh=document.createElement("h4"); hh.textContent=sec.heading; d.appendChild(hh); }
-      (sec.lines||[]).forEach(function(l){
-        var ln=document.createElement("div"); ln.textContent=l; d.appendChild(ln);
-      });
-      b.appendChild(d);
-    });
+    if(n.lesson){
+      var bar=document.createElement("div"); bar.className="rdbar"; bar.style.marginBottom="12px";
+      var body=document.createElement("div"); body.className="lesson";
+      var editing2=false, ta=null;
 
-    var mine=cards.filter(function(c){ return !c.deleted && n.wordIds.indexOf(c.id)>-1; });
-    if(mine.length){
-      var sec2=document.createElement("div"); sec2.className="nsec";
-      var hh2=document.createElement("h4"); hh2.textContent="Cards from this note"; sec2.appendChild(hh2);
-      var row=document.createElement("div"); row.className="chips";
-      mine.forEach(function(c){
-        var ch=document.createElement("button");
-        ch.className="chip";
-        ch.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
-        ch.addEventListener("click", function(){ openWord(c.id); });
-        row.appendChild(ch);
+      function show(){
+        body.innerHTML="";
+        if(editing2){
+          ta=document.createElement("textarea");
+          ta.className="lessonedit"; ta.rows=22; ta.value=n.raw||"";
+          body.appendChild(ta);
+        }else{
+          body.appendChild(mdRender(n.raw||""));
+        }
+      }
+      var ed=mkBtn("Edit", function(){
+        if(editing2 && ta){ n.raw=ta.value; n.title=lessonTitle(ta.value); n.upd=Date.now(); save();
+          t2.textContent=n.title; toast("Lesson saved"); }
+        editing2=!editing2;
+        ed.textContent = editing2 ? "Save changes" : "Edit";
+        show();
       });
-      sec2.appendChild(row); b.appendChild(sec2);
-    }
-
-    // make cards from a note later, from the words it already holds
-    var missing=noteWords(n).filter(function(w){
-      return !live().filter(function(c){ return fold(c.de)===fold(w); })[0];
-    });
-    var mk=document.createElement("div"); mk.className="rdbar"; mk.style.marginTop="12px";
-    if(missing.length){
-      var mb=mkBtn("+ Make "+missing.length+" card"+(missing.length>1?"s":"")+" from this note",
-        function(){ cardsFromNote(n, missing, mb); });
-      mk.appendChild(mb);
+      var cp=mkBtn("Copy all", function(){
+        var txt=n.raw||"";
+        function ok(){ cp.textContent="Copied"; setTimeout(function(){ cp.textContent="Copy all"; },1400); }
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(txt).then(ok, fallback);
+        }else fallback();
+        function fallback(){
+          var tmp=document.createElement("textarea");
+          tmp.value=txt; tmp.style.position="fixed"; tmp.style.opacity="0";
+          document.body.appendChild(tmp); tmp.select();
+          try{ document.execCommand("copy"); ok(); }catch(e){}
+          document.body.removeChild(tmp);
+        }
+      });
+      bar.appendChild(cp); bar.appendChild(ed);
+      b.appendChild(bar);
+      show();
+      b.appendChild(body);
     }else{
-      var ok=document.createElement("div");
-      ok.style.cssText="font-size:12.5px;color:var(--faint)";
-      ok.textContent = noteWords(n).length ? "Every word in this note is already a card."
-                                           : "No German words were found in this note.";
-      mk.appendChild(ok);
-    }
-    b.appendChild(mk);
-    var mkStat=document.createElement("div");
-    mkStat.className="qstat"; mkStat.id="note-stat";
-    b.appendChild(mkStat);
-
-    if(n.raw!==undefined){
-      var rl=document.createElement("label");
-      rl.className="lab2"; rl.textContent="YOUR NOTE — EDIT IT FREELY";
-      b.appendChild(rl);
-      var raw=document.createElement("textarea");
-      raw.rows=6; raw.value=n.raw||"";
-      b.appendChild(raw);
-      var sv=mkBtn("Save changes", function(){
-        n.raw=raw.value; n.upd=Date.now(); save(); toast("Note saved");
+      (n.sections||[]).forEach(function(sec){
+        var d=document.createElement("div"); d.className="nsec";
+        if(sec.heading){ var hh=document.createElement("h4"); hh.textContent=sec.heading; d.appendChild(hh); }
+        (sec.lines||[]).forEach(function(l){
+          var ln=document.createElement("div"); ln.textContent=l; d.appendChild(ln);
+        });
+        b.appendChild(d);
       });
-      sv.style.marginTop="8px";
-      b.appendChild(sv);
+
+      var mine=cards.filter(function(c){ return !c.deleted && n.wordIds.indexOf(c.id)>-1; });
+      if(mine.length){
+        var sec2=document.createElement("div"); sec2.className="nsec";
+        var hh2=document.createElement("h4"); hh2.textContent="Cards from this note"; sec2.appendChild(hh2);
+        var row=document.createElement("div"); row.className="chips";
+        mine.forEach(function(c){
+          var ch=document.createElement("button");
+          ch.className="chip";
+          ch.textContent=(c.cat==="noun"&&c.art?c.art+" ":"")+c.de;
+          ch.addEventListener("click", function(){ openWord(c.id); });
+          row.appendChild(ch);
+        });
+        sec2.appendChild(row); b.appendChild(sec2);
+      }
+
+      var missing=noteWords(n).filter(function(w){
+        return !live().filter(function(c){ return fold(c.de)===fold(w); })[0];
+      });
+      var mk=document.createElement("div"); mk.className="rdbar"; mk.style.marginTop="12px";
+      if(missing.length){
+        var mb=mkBtn("+ Make "+missing.length+" card"+(missing.length>1?"s":"")+" from this note",
+          function(){ cardsFromNote(n, missing, mb); });
+        mk.appendChild(mb);
+      }else{
+        var ok2=document.createElement("div");
+        ok2.style.cssText="font-size:12.5px;color:var(--faint)";
+        ok2.textContent = noteWords(n).length ? "Every word in this note is already a card."
+                                              : "No German words were found in this note.";
+        mk.appendChild(ok2);
+      }
+      b.appendChild(mk);
+      var mkStat=document.createElement("div");
+      mkStat.className="qstat"; mkStat.id="note-stat";
+      b.appendChild(mkStat);
+
+      if(n.raw!==undefined){
+        var rl=document.createElement("label");
+        rl.className="lab2"; rl.textContent="YOUR NOTE \u2014 EDIT IT FREELY";
+        b.appendChild(rl);
+        var raw=document.createElement("textarea");
+        raw.rows=6; raw.value=n.raw||"";
+        b.appendChild(raw);
+        var sv=mkBtn("Save changes", function(){
+          n.raw=raw.value; n.upd=Date.now(); save(); toast("Note saved");
+        });
+        sv.style.marginTop="8px";
+        b.appendChild(sv);
+      }
     }
 
     var del=document.createElement("button");
-    del.className="btn del"; del.textContent="Delete note";
+    del.className="btn del"; del.textContent = n.lesson ? "Delete lesson" : "Delete note";
     del.style.marginTop="14px";
     del.addEventListener("click", function(){
-      if(!window.confirm("Delete this note? The cards it made stay in your vocabulary.")) return;
+      if(!window.confirm(n.lesson ? "Delete this lesson?"
+                                  : "Delete this note? The cards it made stay in your vocabulary.")) return;
       n.deleted=true; n.upd=Date.now(); save();
-      noteId=null; renderNotes(); toast("Note deleted");
+      noteId=null; renderNotes(); toast(n.lesson?"Lesson deleted":"Note deleted");
     });
     b.appendChild(del);
   }
