@@ -440,6 +440,16 @@
 
 
   .wdhead{margin-bottom:16px}
+  /* a saved noun wears its article colour, same as a fresh lookup */
+  .wdhead[class*="g-"]{
+    padding:14px 16px;border-radius:var(--r);margin-bottom:14px;
+  }
+  .wdhead.g-der{background:var(--der)}
+  .wdhead.g-das{background:var(--das)}
+  .wdhead.g-die{background:var(--die)}
+  .wdhead[class*="g-"] .wdart{color:rgba(0,0,0,.75)}
+  .wdhead[class*="g-"] .wdterm{color:var(--bg)}
+  .wdhead[class*="g-"] .wden{color:#2b2b33}
   .wdart{font-size:15px;font-weight:700;margin-bottom:2px}
   .wdart.der{color:var(--der)} .wdart.das{color:var(--das)} .wdart.die{color:var(--die)}
   .wdterm{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;word-break:break-word}

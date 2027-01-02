@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2027-01-02 19:04";
+  var BUILD="2027-01-02 19:24";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -4370,7 +4370,7 @@
     $("wd-star").textContent=c.star?"★":"☆";
 
     var head=document.createElement("div");
-    head.className="wdhead";
+    head.className="wdhead" + (c.cat==="noun" && c.art ? " g-"+c.art : "");
     if(c.cat==="noun" && c.art){
       var a=document.createElement("div");
       a.className="wdart "+c.art; a.textContent=c.art; head.appendChild(a);
