@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2027-01-02 18:49";
+  var BUILD="2027-01-02 18:54";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -124,7 +124,7 @@
       ease:typeof o.ease==="number"?o.ease:2.5, ivl:o.ivl||0,
       due:o.due||Date.now(), seen:o.seen||0,
       deleted:!!o.deleted, aiArt:o.aiArt||"", extra:o.extra||null, topic:o.topic||"",
-      mine:o.mine||"",
+      mine:o.mine||"", kasus:o.kasus||"",
       upd:o.upd||Date.now()
     };
   }
@@ -1734,7 +1734,7 @@
   // the shape the popup needs, from a cached record
   function cardFromDict(rec, w){
     return rememberVerb(newCard({ cat:rec.cat, art:rec.art, de:rec.de||w, en:rec.en, pl:rec.pl,
-                     conj:rec.conj, past:rec.past, prep:rec.prep, pattern:rec.pattern,
+                     conj:rec.conj, past:rec.past, prep:rec.prep, pattern:rec.pattern, kasus:rec.kasus,
                      ex:rec.ex, exEn:rec.exEn, extra:rec.extra||null }));
   }
 
@@ -1778,7 +1778,7 @@
       .then(function(r){
         var c=cardFromFull(r,w);
         var form = (r && typeof r.form==="string") ? norm(r.form) : "";
-        dictPut(w, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj, past:c.past,
+        dictPut(w, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj, past:c.past, kasus:c.kasus,
                      prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn, form:form, _t:Date.now() });
         // the dictionary form may already be in the deck even though the tapped form is not
         var saved=live().filter(function(x){ return fold(x.de)===fold(c.de); })[0];
@@ -1975,7 +1975,7 @@
       var hit=dictGet(w);
       (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(lookupPrompt(w)).then(function(r){
         var c0=cardFromFull(r,w);
-        dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
+        dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj, kasus:c0.kasus,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
                      extra:c0.extra||null, form:"", _t:Date.now() });
         return c0;
@@ -2225,6 +2225,7 @@
       pl:cat==="noun"?norm(String(r.pl||"")):"",
       conj:cat==="verb"?norm(String(r.conj||"")):"",
       past:cat==="verb"?norm(String(r.past||"")):"",
+      kasus:cat==="verb"?cleanKasus(r.kasus):"",
       prep:norm(String(r.prep||"")),
       pattern:(cat==="expr"||cat==="other")?norm(String(r.pattern||"")):"",
       ex:pair[0], exEn:pair[1]
@@ -2247,6 +2248,7 @@
       + '"pl":"plural without article — nouns only",'
       + '"conj":"third person singular present, e.g. er geht — verbs only",'
       + '"past":"Präteritum and Perfekt, e.g. ging / ist gegangen — verbs only",'
+      + '"kasus":"the case this verb governs: Akkusativ, Dativ, or Dativ + Akkusativ — verbs only, empty if it takes no object",'
       + '"prep":"preposition and case it governs, e.g. auf + Akkusativ — empty if none",'
       + '"pattern":"grammatical structure — expressions only",'
       + '"ex":"one natural German example sentence at level '+level+'",'
@@ -2373,7 +2375,7 @@
              .then(function(r){
                if(!r||typeof r!=="object") throw new Error("unreadable answer");
                var c=cardFromFull(r, word);
-               dictPut(word, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj,
+               dictPut(word, { cat:c.cat, art:c.art, de:c.de, en:c.en, pl:c.pl, conj:c.conj, kasus:c.kasus,
                                past:c.past, prep:c.prep, pattern:c.pattern, ex:c.ex, exEn:c.exEn,
                                extra:c.extra||null,
                                form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
@@ -2568,7 +2570,7 @@
         else{
           if(!r||typeof r!=="object") throw new Error("unreadable answer");
           draft=cardFromFull(r, word);
-          dictPut(word, { cat:draft.cat, art:draft.art, de:draft.de, en:draft.en, pl:draft.pl,
+          dictPut(word, { cat:draft.cat, art:draft.art, de:draft.de, en:draft.en, pl:draft.pl, kasus:draft.kasus,
                           conj:draft.conj, past:draft.past, prep:draft.prep, pattern:draft.pattern,
                           ex:draft.ex, exEn:draft.exEn, extra:draft.extra||null,
                           form:(r&&typeof r.form==="string")?norm(r.form):"", _t:Date.now() });
@@ -2807,11 +2809,14 @@
 
   // present tense with pronouns, plus the case the verb governs
   function verbTable(c){
-    var known=knownCase(c.de);
+    var inf=String(c.de||"").replace(/^sich\s+/,"");
+    var L=(typeof LEARNED!=="undefined" && LEARNED) ? LEARNED[inf] : null;
+    // the curated list is surest, then whatever the lookup reported, then the deep dive
+    var known=knownCase(c.de) || cleanKasus(c.kasus) || (L&&L.kas) || "";
     var v=c.extra && c.extra.verb;
-    if(!v && !known) return null;
+    if(c.cat!=="verb" && !v && !known) return null;
     v = v ? Object.create(v) : { praesens:{}, praeteritum:"", perfekt:"" };
-    v.kasus = known || v.kasus;                 // the reference list overrules a guess
+    v.kasus = known || cleanKasus(v.kasus);     // the reference list overrules a guess
     var box=document.createElement("div");
     box.className="vt";
 
@@ -3201,6 +3206,16 @@
     return { prat:prat, part:part, aux:aux };
   }
 
+  function cleanKasus(s){
+    s=String(s||"").trim();
+    if(!s) return "";
+    var d=/dativ/i.test(s), k=/akkusativ/i.test(s);
+    if(d&&k) return "Dativ + Akkusativ";
+    if(d) return "Dativ";
+    if(k) return "Akkusativ";
+    return "";
+  }
+
   // the du form follows from the er form, once the stem's last letter is taken into account
   function duFromEr(inf, er){
     er=String(er||"").replace(/^(er|sie|es)\s+/i,"").trim();
@@ -3246,10 +3261,41 @@
       if(m && inf.indexOf(m[1])===0) sep=m[1];
     });
     var had=LEARNED[inf]||{};
+    var kas=cleanKasus(c.kasus) || cleanKasus(v&&v.kasus);
     LEARNED[inf]={ du:du||had.du||"", er:er||had.er||"", prat:prat||had.prat||"",
                    part:part||had.part||"", aux:aux||had.aux||"haben",
-                   sep:sep||had.sep||"", _t:Date.now() };
+                   sep:sep||had.sep||"", kas:kas||had.kas||"", _t:Date.now() };
     irrSave();
+  }
+
+  // an older verb card can be missing its parts or its case: fetch just those, once, quietly
+  var vFetching={};
+  function ensureVerbFacts(c, after){
+    if(!c || c.cat!=="verb") return;
+    var inf=String(c.de||"").replace(/^sich\s+/,"").trim();
+    if(!inf || vFetching[inf]) return;
+    var L=LEARNED[inf]||{}, b=IRREG[inf];
+    var haveParts = !!(L.prat||L.part) || !!b || !!(c.past);
+    var haveCase  = !!(knownCase(c.de) || cleanKasus(c.kasus) || L.kas);
+    if(haveParts && haveCase) return;
+    if(!gOn() || looking) return;
+    vFetching[inf]=1;
+    gJson('German verb: "'+inf+'".\nReply with JSON only, no other text:\n'
+        + '{"conj":"third person singular present, e.g. er geht",'
+        + '"past":"Präteritum and Perfekt, e.g. ging / ist gegangen",'
+        + '"kasus":"the case it governs: Akkusativ, Dativ, or Dativ + Akkusativ — empty if it takes no object"}')
+      .then(function(r){
+        if(!r||typeof r!=="object") return;
+        if(!c.conj && r.conj) c.conj=norm(String(r.conj));
+        if(!c.past && r.past) c.past=norm(String(r.past));
+        var k=cleanKasus(r.kasus);
+        if(k && !c.kasus) c.kasus=k;
+        learnVerb(c);
+        c.upd=Date.now(); save();
+        if(after) after();
+      })
+      .catch(function(){})
+      .then(function(){ delete vFetching[inf]; });
   }
 
   // built-in table first, then anything the app has worked out since
@@ -3963,7 +4009,7 @@
       var hit=dictGet(w);
       (hit ? Promise.resolve(cardFromDict(hit,w)) : gJson(lookupPrompt(w)).then(function(r){
         var c0=cardFromFull(r,w);
-        dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj,
+        dictPut(w, { cat:c0.cat, art:c0.art, de:c0.de, en:c0.en, pl:c0.pl, conj:c0.conj, kasus:c0.kasus,
                      past:c0.past, prep:c0.prep, pattern:c0.pattern, ex:c0.ex, exEn:c0.exEn,
                      extra:c0.extra||null, form:"", _t:Date.now() });
         return c0;
@@ -4319,8 +4365,10 @@
 
     var facts=[];
     if(c.pl) facts.push(["Plural","die "+c.pl]);
-    if(c.conj) facts.push(["Konjugation",c.conj]);
-    if(c.past) facts.push(["Vergangenheit",c.past]);
+    if(c.cat!=="verb"){                       // a verb shows the full table below instead
+      if(c.conj) facts.push(["Konjugation",c.conj]);
+      if(c.past) facts.push(["Vergangenheit",c.past]);
+    }
     if(c.prep) facts.push(["Präposition",c.prep]);
     if(c.pattern) facts.push(["Struktur",c.pattern]);
     if(facts.length){
@@ -4372,6 +4420,9 @@
     b.appendChild(row);
 
     rememberVerb(c);                      // an older card still has conj/past worth keeping
+    ensureVerbFacts(c, function(){
+      if(wordId===c.id && !$("s-word").classList.contains("hide")) renderWord();
+    });
     var vtw=verbTable(c);
     if(vtw) b.appendChild(vtw);
 
