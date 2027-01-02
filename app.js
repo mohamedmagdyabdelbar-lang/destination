@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2027-01-02 16:11";
+  var BUILD="2027-01-02 16:20";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -2829,33 +2829,49 @@
     if(v.reflexive){ var rf=document.createElement("span"); rf.className="vtag"; rf.textContent="reflexiv"; tags.appendChild(rf); }
     if(tags.childNodes.length) box.appendChild(tags);
 
-    var order=[["ich","ich"],["du","du"],["er","er/sie/es"],["wir","wir"],["ihr","ihr"],["sie","sie/Sie"]];
-    var grid=document.createElement("div"); grid.className="vgrid";
-    var any=false;
-    order.forEach(function(o){
-      var form=v.praesens && v.praesens[o[0]];
-      if(!form) return;
-      any=true;
-      var pr=document.createElement("span"); pr.className="vp"; pr.textContent=o[1];
-      var fm=document.createElement("b"); fm.textContent=form;
-      grid.appendChild(pr); grid.appendChild(fm);
-    });
-    if(any) box.appendChild(grid);
+    var tenses=conjugate(c);
+    if(tenses){
+      var labels=["ich","du","er/sie/es","wir","ihr","sie/Sie"];
+      var keys=["ich","du","er","wir","ihr","sie"];
 
-    [["Präteritum",v.praeteritum],["Perfekt",v.perfekt]].forEach(function(r){
-      if(!r[1]) return;
-      var line=document.createElement("div"); line.className="vline";
-      var a=document.createElement("span"); a.textContent=r[0];
-      var b=document.createElement("b"); b.textContent=r[1];
-      line.appendChild(a); line.appendChild(b); box.appendChild(line);
-    });
+      var tabs=document.createElement("div"); tabs.className="ttabs";
+      var grid=document.createElement("div"); grid.className="vgrid";
+      var foot=document.createElement("div"); foot.className="tnote";
+      var picked=0;
+
+      function paint(){
+        [].slice.call(tabs.childNodes).forEach(function(t,i){ t.classList.toggle("on", i===picked); });
+        grid.innerHTML="";
+        var t=tenses[picked];
+        keys.forEach(function(k,i){
+          var pr=document.createElement("span"); pr.className="vp"; pr.textContent=labels[i];
+          var fm=document.createElement("b"); fm.textContent=t.forms[k];
+          grid.appendChild(pr); grid.appendChild(fm);
+        });
+        foot.textContent=t.note||"";
+        foot.classList.toggle("hide", !t.note);
+      }
+      tenses.forEach(function(t,i){
+        var b2=document.createElement("button"); b2.className="ttab"; b2.textContent=t.name;
+        b2.addEventListener("click", function(){ picked=i; paint(); });
+        tabs.appendChild(b2);
+      });
+      paint();
+      box.appendChild(tabs); box.appendChild(grid); box.appendChild(foot);
+
+      var imp=imperativeOf(c);
+      var il=document.createElement("div"); il.className="vline";
+      var ia=document.createElement("span"); ia.textContent="Imperativ";
+      var ib=document.createElement("b"); ib.textContent=imp.du+"  "+imp.ihr+"  "+imp.Sie;
+      il.appendChild(ia); il.appendChild(ib); box.appendChild(il);
+    }
 
     if(!box.childNodes.length) return null;
     return box;
   }
 
   // what a card shows during review: German large, English behind a toggle
-  function studyExtra(c){
+  function studyExtra(c, skipVerb){
     var box=document.createElement("div");
     box.className="sx";
     var x=c.extra;
@@ -2886,7 +2902,7 @@
     head.appendChild(sp);
     box.appendChild(head);
 
-    var vt=verbTable(c);
+    var vt=skipVerb ? null : verbTable(c);
     if(vt) box.appendChild(vt);
 
     var add=function(items, pick, note){
@@ -2993,6 +3009,205 @@
       setKind(""); paintKind();          // one word or a short phrase: look it up properly
       lookOnly();
     }
+  }
+
+  /* ============ conjugation ============ */
+  // Irregular principal parts: [du, er, ich-Präteritum, Partizip II, auxiliary]
+  // Everything not listed here is weak and is generated from the infinitive.
+  var IRREG={
+    "auffallen":["fällst auf","fällt auf","fiel auf","aufgefallen","sein"],
+    "ausweichen":["weichst aus","weicht aus","wich aus","ausgewichen","sein"],
+    "einfallen":["fällst ein","fällt ein","fiel ein","eingefallen","sein"],
+    "entsprechen":["entsprichst","entspricht","entsprach","entsprochen","haben"],
+    "gefallen":["gefällst","gefällt","gefiel","gefallen","haben"],
+    "gelingen":["gelingst","gelingt","gelang","gelungen","sein"],
+    "helfen":["hilfst","hilft","half","geholfen","haben"],
+    "leidtun":["tust leid","tut leid","tat leid","leidgetan","haben"],
+    "raten":["rätst","rät","riet","geraten","haben"],
+    "unterliegen":["unterliegst","unterliegt","unterlag","unterlegen","sein"],
+    "verzeihen":["verzeihst","verzeiht","verzieh","verziehen","haben"],
+    "wehtun":["tust weh","tut weh","tat weh","wehgetan","haben"],
+    "widersprechen":["widersprichst","widerspricht","widersprach","widersprochen","haben"],
+    "zusehen":["siehst zu","sieht zu","sah zu","zugesehen","haben"],
+    "begegnen":["begegnest","begegnet","begegnete","begegnet","sein"],
+    "folgen":["folgst","folgt","folgte","gefolgt","sein"],
+    "passieren":["passierst","passiert","passierte","passiert","sein"],
+    "anvertrauen":["vertraust an","vertraut an","vertraute an","anvertraut","haben"],
+    "beweisen":["beweist","beweist","bewies","bewiesen","haben"],
+    "bringen":["bringst","bringt","brachte","gebracht","haben"],
+    "empfehlen":["empfiehlst","empfiehlt","empfahl","empfohlen","haben"],
+    "geben":["gibst","gibt","gab","gegeben","haben"],
+    "leihen":["leihst","leiht","lieh","geliehen","haben"],
+    "schreiben":["schreibst","schreibt","schrieb","geschrieben","haben"],
+    "senden":["sendest","sendet","sandte","gesandt","haben"],
+    "stehlen":["stiehlst","stiehlt","stahl","gestohlen","haben"],
+    "überlassen":["überlässt","überlässt","überließ","überlassen","haben"],
+    "verbieten":["verbietest","verbietet","verbot","verboten","haben"],
+    "verschweigen":["verschweigst","verschweigt","verschwieg","verschwiegen","haben"],
+    "versprechen":["versprichst","verspricht","versprach","versprochen","haben"],
+    "wegnehmen":["nimmst weg","nimmt weg","nahm weg","weggenommen","haben"],
+    "essen":["isst","isst","aß","gegessen","haben"],
+    "einladen":["lädst ein","lädt ein","lud ein","eingeladen","haben"],
+    "finden":["findest","findet","fand","gefunden","haben"],
+    "haben":["hast","hat","hatte","gehabt","haben"],
+    "halten":["hältst","hält","hielt","gehalten","haben"],
+    "heißen":["heißt","heißt","hieß","geheißen","haben"],
+    "helfen2":null,
+    "hören":["hörst","hört","hörte","gehört","haben"],
+    "kennen":["kennst","kennt","kannte","gekannt","haben"],
+    "lesen":["liest","liest","las","gelesen","haben"],
+    "mögen":["magst","mag","mochte","gemocht","haben"],
+    "nehmen":["nimmst","nimmt","nahm","genommen","haben"],
+    "schließen":["schließt","schließt","schloss","geschlossen","haben"],
+    "sehen":["siehst","sieht","sah","gesehen","haben"],
+    "tragen":["trägst","trägt","trug","getragen","haben"],
+    "treffen":["triffst","trifft","traf","getroffen","haben"],
+    "trinken":["trinkst","trinkt","trank","getrunken","haben"],
+    "vergessen":["vergisst","vergisst","vergaß","vergessen","haben"],
+    "verlassen":["verlässt","verlässt","verließ","verlassen","haben"],
+    "verstehen":["verstehst","versteht","verstand","verstanden","haben"],
+    "waschen":["wäschst","wäscht","wusch","gewaschen","haben"],
+    "anrufen":["rufst an","ruft an","rief an","angerufen","haben"],
+    "abholen":["holst ab","holt ab","holte ab","abgeholt","haben"],
+    "holen":["holst","holt","holte","geholt","haben"],
+    "wiederholen":["wiederholst","wiederholt","wiederholte","wiederholt","haben"]
+  };
+
+  // separable verbs, named outright: guessing by prefix would split antworten as an+tworten
+  var SEPV={ auffallen:"auf", ausweichen:"aus", einfallen:"ein", zusehen:"zu", zuschauen:"zu",
+             zustimmen:"zu", zuhören:"zu", mitteilen:"mit", wegnehmen:"weg", anvertrauen:"an",
+             anrufen:"an", abholen:"ab", einladen:"ein", aufmachen:"auf", aufhören:"auf",
+             leidtun:"leid", wehtun:"weh", nachrennen:"nach", vorlesen:"vor", vorstellen:"vor" };
+  function sepOf(inf){ var p=SEPV[inf]; return p ? { pre:p, rest:inf.slice(0, inf.length-p.length)===""
+      ? inf : inf.replace(new RegExp("^"+p), "") } : null; }
+
+  function vStem(inf){
+    inf=String(inf||"").replace(/^sich\s+/,"");
+    if(/[eia](?:ln|rn)$/.test(inf)) return inf.slice(0,-1);     // sammeln -> sammel, ändern -> änder
+    if(/en$/.test(inf)) return inf.slice(0,-2);                 // lernen -> lern (never -> ler)
+    if(/n$/.test(inf)) return inf.slice(0,-1);                  // tun -> tu
+    return inf;
+  }
+  // -est/-et after t/d, and after a consonant+m/n that cannot be pronounced (atmen, rechnen)
+  function needsE(st){
+    if(/[td]$/.test(st)) return true;                           // arbeitest, findet
+    if(/[aeiouäöü]h[mn]$/.test(st)) return false;               // nehmt, not nehmet
+    return /[^aeiouäöülrmn][mn]$/.test(st);                     // atmest, rechnet
+  }
+
+  // the six Präsens forms. A separable verb is split in all six.
+  function praesensOf(inf, stored){
+    inf=String(inf||"").replace(/^sich\s+/,"");
+    var sep=sepOf(inf), base=sep?sep.rest:inf, tail=sep?(" "+sep.pre):"";
+    var st=vStem(base), e=needsE(st)?"e":"";
+    var ir=IRREG[inf];
+    var out;
+    if(ir){
+      out={ ich:st.replace(/el$/,"l")+"e"+tail, du:ir[0], er:ir[1],
+            wir:(sep?base+tail:inf), ihr:st+e+"t"+tail, sie:(sep?base+tail:inf) };
+    }else{
+      out={ ich:st.replace(/el$/,"l")+"e"+tail,
+            du: st+(/[sßxz]$/.test(st)?"t":e+"st")+tail,
+            er: st+e+"t"+tail,
+            wir:(sep?base+tail:inf),
+            ihr:st+e+"t"+tail,
+            sie:(sep?base+tail:inf) };
+    }
+    if(stored) ["ich","du","er","wir","ihr","sie"].forEach(function(k){ if(stored[k]) out[k]=stored[k]; });
+    return out;
+  }
+
+  function splitPrefix(form){
+    var m=String(form||"").match(/^(.*?)\s+([a-zäöü]+)$/);
+    return m ? { base:m[1], sep:m[2] } : { base:String(form||""), sep:"" };
+  }
+
+  function praeteritumOf(inf, storedIch){
+    inf=String(inf||"").replace(/^sich\s+/,"");
+    var ir=IRREG[inf], raw = storedIch || (ir?ir[2]:"");
+    if(!raw){                                              // weak: stem + te
+      var sp0=sepOf(inf), base0=sp0?sp0.rest:inf;
+      var st=vStem(base0), e=needsE(st)?"e":"";
+      raw = st + e + "te" + (sp0?" "+sp0.pre:"");           // hörte zu, not zuhörte
+    }
+    raw=String(raw).replace(/^ich\s+/,"");
+    var sp=splitPrefix(raw), b=sp.base, tail=sp.sep?(" "+sp.sep):"";
+    var weak=/te$/.test(b);
+    var ends = weak ? ["","st","","n","t","n"] : ["","st","","en","t","en"];
+    if(!weak && /[sßxz]$/.test(b)) ends=["","est","","en","et","en"];
+    var P=["ich","du","er","wir","ihr","sie"], out={};
+    P.forEach(function(p,i){ out[p]=b+ends[i]+tail; });
+    return out;
+  }
+
+  function partsOf(inf, storedPerfekt){
+    inf=String(inf||"").replace(/^sich\s+/,"");
+    var ir=IRREG[inf];
+    var part = ir ? ir[3] : null, aux = ir ? ir[4] : "haben";
+    if(storedPerfekt){
+      var m=String(storedPerfekt).replace(/^ich\s+/,"").match(/^(habe|bin)\s+(.+)$/);
+      if(m){ aux = m[1]==="bin" ? "sein" : "haben"; part=m[2]; }
+    }
+    if(!part){                                             // weak: ge- + stem + (e)t
+      var sp1=sepOf(inf), base1=sp1?sp1.rest:inf;
+      var st=vStem(base1), e=needsE(st)?"e":"";
+      var ge = (/^(be|ge|er|ver|zer|ent|emp|miss)/.test(base1) || /ieren$/.test(base1)) ? "" : "ge";
+      part = (sp1?sp1.pre:"") + ge + st + e + "t";          // zugehört, not gezuhört
+    }
+    return { part:part, aux:aux };
+  }
+
+  var AUX={
+    haben:{ich:"habe",du:"hast",er:"hat",wir:"haben",ihr:"habt",sie:"haben"},
+    sein :{ich:"bin",du:"bist",er:"ist",wir:"sind",ihr:"seid",sie:"sind"},
+    hatte:{ich:"hatte",du:"hattest",er:"hatte",wir:"hatten",ihr:"hattet",sie:"hatten"},
+    war  :{ich:"war",du:"warst",er:"war",wir:"waren",ihr:"wart",sie:"waren"},
+    werde:{ich:"werde",du:"wirst",er:"wird",wir:"werden",ihr:"werdet",sie:"werden"},
+    wuerde:{ich:"würde",du:"würdest",er:"würde",wir:"würden",ihr:"würdet",sie:"würden"}
+  };
+  var PERSONS=["ich","du","er","wir","ihr","sie"];
+
+  // every tense the app shows, built from the principal parts
+  function conjugate(c){
+    var inf=String(c.de||"").replace(/^sich\s+/,"");
+    if(!inf) return null;
+    var stored=(c.extra&&c.extra.verb)||{};
+    var pres=praesensOf(inf, stored.praesens);
+    var prat=praeteritumOf(inf, stored.praeteritum);
+    var pp=partsOf(inf, stored.perfekt);
+    var refl=/^sich\s/.test(String(c.de||"")) || stored.reflexive;
+    var R={ich:"mich",du:"dich",er:"sich",wir:"uns",ihr:"euch",sie:"sich"};
+    function join(a,b,p){ return a+(refl?" "+R[p]:"")+" "+b; }
+    function build(fn){ var o={}; PERSONS.forEach(function(p){ o[p]=fn(p); }); return o; }
+
+    return [
+      { name:"Präsens",         forms:build(function(p){ return pres[p]; }) },
+      { name:"Präteritum",      forms:build(function(p){ return prat[p]; }) },
+      { name:"Perfekt",         forms:build(function(p){ return join(AUX[pp.aux][p], pp.part, p); }) },
+      { name:"Plusquamperfekt", forms:build(function(p){ return join(AUX[pp.aux==="sein"?"war":"hatte"][p], pp.part, p); }) },
+      { name:"Futur I",         forms:build(function(p){ return join(AUX.werde[p], inf, p); }) },
+      { name:"Konjunktiv II",   forms:build(function(p){ return join(AUX.wuerde[p], inf, p); }),
+        note:"The würde form — what people actually say for most verbs." }
+    ];
+  }
+
+  function imperativeOf(c){
+    var inf=String(c.de||"").replace(/^sich\s+/,"");
+    var pres=praesensOf(inf,(c.extra&&c.extra.verb&&c.extra.verb.praesens));
+    var sp=splitPrefix(pres.du), tail=sp.sep?(" "+sp.sep):"";
+    var b=sp.base, du;
+    // the stem decides, not the ending: after s/ss/ß/z the du ending is only -t (lies+t),
+    // everywhere else it is -st (hilf+st). Testing the du form alone mistakes hilfst for an s-stem.
+    var bare=vStem(sepOf(inf)?sepOf(inf).rest:inf);
+    if(/(?:ss|ß|s|z|x)$/.test(bare)) du=b.replace(/t$/,"");
+    else du=b.replace(/e?st$/,"");
+    if(/ä/.test(du) && /a/.test(vStem(sepOf(inf)?sepOf(inf).rest:inf))) du=du.replace(/ä/,"a");
+    if(needsE(du)) du+="e";
+    du=du.charAt(0).toUpperCase()+du.slice(1);
+    var ihr=splitPrefix(pres.ihr);
+    var iu=ihr.base.charAt(0).toUpperCase()+ihr.base.slice(1);
+    return { du:du+tail+"!", ihr:iu+(ihr.sep?" "+ihr.sep:"")+"!",
+             Sie:inf.charAt(0).toUpperCase()+inf.slice(1)+" Sie!" };
   }
 
   /* ============ verbs by case ============ */
@@ -4061,20 +4276,20 @@
     more.textContent = c.extra ? "📖 Mehr dazu" : "✦ Explore this word";
     more.addEventListener("click", function(){
       if(wrap.firstChild){ wrap.innerHTML=""; return; }
-      if(c.extra){ wrap.appendChild(studyExtra(c)); return; }
+      if(c.extra){ wrap.appendChild(studyExtra(c, true)); return; }
       if(!gOn()){ toast(signedIn()?"Choose a model in Settings":"Sign in from Settings"); return; }
       more.disabled=true; more.textContent="Looking…";
       fetchExtra(c).then(function(r){
         c.extra=cleanExtra(r); touch(c); save();
         more.disabled=false; more.textContent="📖 Mehr dazu";
-        wrap.appendChild(studyExtra(c));
+        wrap.appendChild(studyExtra(c, true));
       }).catch(function(e){
         toast(gErr(e)); more.disabled=false; more.textContent="✦ Explore this word";
       });
     });
     b.appendChild(more);
 
-    if(c.extra) wrap.appendChild(studyExtra(c));   // already explored: show it
+    if(c.extra) wrap.appendChild(studyExtra(c, true));   // already explored: show it
   }
 
   on("wd-star", "click", function(){
