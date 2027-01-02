@@ -1,11 +1,11 @@
 /* German Vocabulary Trainer — offline shell.
    The page is network-first so a new build is never hidden behind the cache;
    the cached copy is only used when the network cannot answer. */
-var VERSION = "gvt-2027-01-02-1620";
+var VERSION = "gvt-2027-01-02-1849";
 var SHELL = [
   "./index.html",
-  "./styles.css?v=2027-01-02-1620",
-  "./app.js?v=2027-01-02-1620",
+  "./styles.css?v=2027-01-02-1849",
+  "./app.js?v=2027-01-02-1849",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"

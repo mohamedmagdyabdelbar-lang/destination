@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2027-01-02 16:20";
+  var BUILD="2027-01-02 18:49";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -1733,9 +1733,9 @@
 
   // the shape the popup needs, from a cached record
   function cardFromDict(rec, w){
-    return newCard({ cat:rec.cat, art:rec.art, de:rec.de||w, en:rec.en, pl:rec.pl,
+    return rememberVerb(newCard({ cat:rec.cat, art:rec.art, de:rec.de||w, en:rec.en, pl:rec.pl,
                      conj:rec.conj, past:rec.past, prep:rec.prep, pattern:rec.pattern,
-                     ex:rec.ex, exEn:rec.exEn, extra:rec.extra||null });
+                     ex:rec.ex, exEn:rec.exEn, extra:rec.extra||null }));
   }
 
   /* ---- tap a word ---- */
@@ -2212,6 +2212,8 @@
       if(draft && draft.id===id && !$("s-add").classList.contains("hide")) renderExtra();
     }).catch(function(){});
   }
+  function rememberVerb(c){ try{ learnVerb(c); }catch(e){} return c; }
+
   function cardFromFull(r, fallback){
     var de=norm(String(r.de||fallback));
     var cat=fixCat(r.cat, de);
@@ -2230,7 +2232,7 @@
     c.aiArt = cat==="noun"?art:"";
     var x = cleanExtra(r);
     c.extra = hasExtra(x) ? x : null;
-    return c;
+    return rememberVerb(c);
   }
 
   function lookupPrompt(word){
@@ -2512,6 +2514,7 @@
         fetchExtra(c).then(function(r){
           var x=cleanExtra(r);
           var had=(c.extra&&c.extra.examples)||[];          // keep what is already on screen
+          setTimeout(function(){ rememberVerb(c); },0);
           x.examples=cleanExamples(had.concat(x.examples||[]));
           if(hasExtra(x)){ c.extra=x; showLookup(c, asked); }
           else { deep.disabled=false; deep.textContent="Nothing more found"; }
@@ -3078,8 +3081,12 @@
              zustimmen:"zu", zuhören:"zu", mitteilen:"mit", wegnehmen:"weg", anvertrauen:"an",
              anrufen:"an", abholen:"ab", einladen:"ein", aufmachen:"auf", aufhören:"auf",
              leidtun:"leid", wehtun:"weh", nachrennen:"nach", vorlesen:"vor", vorstellen:"vor" };
-  function sepOf(inf){ var p=SEPV[inf]; return p ? { pre:p, rest:inf.slice(0, inf.length-p.length)===""
-      ? inf : inf.replace(new RegExp("^"+p), "") } : null; }
+  function sepOf(inf){
+    var l=(typeof LEARNED!=="undefined" && LEARNED) ? LEARNED[inf] : null;
+    var p=(l&&l.sep) || SEPV[inf];              // what the app learned wins over the built-in list
+    if(!p || inf.indexOf(p)!==0 || inf.length<=p.length+2) return null;
+    return { pre:p, rest:inf.slice(p.length) };
+  }
 
   function vStem(inf){
     inf=String(inf||"").replace(/^sich\s+/,"");
@@ -3100,10 +3107,12 @@
     inf=String(inf||"").replace(/^sich\s+/,"");
     var sep=sepOf(inf), base=sep?sep.rest:inf, tail=sep?(" "+sep.pre):"";
     var st=vStem(base), e=needsE(st)?"e":"";
-    var ir=IRREG[inf];
+    var ir=partsFor(inf);
     var out;
-    if(ir){
-      out={ ich:st.replace(/el$/,"l")+"e"+tail, du:ir[0], er:ir[1],
+    if(ir && (ir.du||ir.er)){
+      out={ ich:st.replace(/el$/,"l")+"e"+tail,
+            du: ir.du || (st+(/[sßxz]$/.test(st)?"t":e+"st")+tail),
+            er: ir.er || (st+e+"t"+tail),
             wir:(sep?base+tail:inf), ihr:st+e+"t"+tail, sie:(sep?base+tail:inf) };
     }else{
       out={ ich:st.replace(/el$/,"l")+"e"+tail,
@@ -3124,7 +3133,7 @@
 
   function praeteritumOf(inf, storedIch){
     inf=String(inf||"").replace(/^sich\s+/,"");
-    var ir=IRREG[inf], raw = storedIch || (ir?ir[2]:"");
+    var ir=partsFor(inf), raw = storedIch || (ir?ir.prat:"");
     if(!raw){                                              // weak: stem + te
       var sp0=sepOf(inf), base0=sp0?sp0.rest:inf;
       var st=vStem(base0), e=needsE(st)?"e":"";
@@ -3142,8 +3151,8 @@
 
   function partsOf(inf, storedPerfekt){
     inf=String(inf||"").replace(/^sich\s+/,"");
-    var ir=IRREG[inf];
-    var part = ir ? ir[3] : null, aux = ir ? ir[4] : "haben";
+    var ir=partsFor(inf);
+    var part = (ir && ir.part) ? ir.part : null, aux = (ir && ir.aux) ? ir.aux : "haben";
     if(storedPerfekt){
       var m=String(storedPerfekt).replace(/^ich\s+/,"").match(/^(habe|bin)\s+(.+)$/);
       if(m){ aux = m[1]==="bin" ? "sein" : "haben"; part=m[2]; }
@@ -3155,6 +3164,102 @@
       part = (sp1?sp1.pre:"") + ge + st + e + "t";          // zugehört, not gezuhört
     }
     return { part:part, aux:aux };
+  }
+
+
+  /* ---- principal parts the app works out and keeps for itself ---- */
+  var IRRKEY="gvt-irreg-v1";
+  function irrLoad(){ try{ return JSON.parse(localStorage.getItem(IRRKEY)||"{}")||{}; }catch(e){ return {}; } }
+  var LEARNED=irrLoad();
+  function irrSave(){
+    var k=Object.keys(LEARNED);
+    if(k.length>1200){
+      k.sort(function(a,b){ return (LEARNED[a]._t||0)-(LEARNED[b]._t||0); });
+      k.slice(0,k.length-1200).forEach(function(x){ delete LEARNED[x]; });
+    }
+    try{ localStorage.setItem(IRRKEY, JSON.stringify(LEARNED)); }catch(e){}
+  }
+
+  var PARTICLE=/\s(ab|an|auf|aus|bei|da|dar|durch|ein|empor|entgegen|entlang|fest|fort|gegenüber|her|herab|heran|herauf|heraus|herein|herum|herunter|hervor|hin|hinab|hinauf|hinaus|hinein|hinter|hinunter|hinzu|los|mit|nach|nieder|über|um|unter|vor|voran|vorbei|vorüber|weg|weiter|wieder|zu|zurecht|zurück|zusammen)$/;
+
+  // "ging / ist gegangen", "half, hat geholfen", "Präteritum: ging – Perfekt: ist gegangen"
+  function parsePast(s){
+    s=String(s||"").replace(/Pr(ä|ae)teritum\s*:?/ig,"").replace(/Perfekt\s*:?/ig,"").trim();
+    if(!s) return null;
+    var bits=s.split(/\s*[\/;,–—]\s*|\s+\u2013\s+/).map(function(x){ return x.trim(); }).filter(Boolean);
+    if(!bits.length) return null;
+    var prat=bits[0].replace(/^(er|sie|es|ich)\s+/i,"").trim();
+    var aux="haben", part="";
+    for(var i=1;i<bits.length;i++){
+      var m=bits[i].match(/^(ist|hat|sind|haben|bin|habe)\s+(.+)$/i);
+      if(m){ aux=/^(ist|sind|bin)$/i.test(m[1])?"sein":"haben"; part=m[2].trim(); break; }
+      if(!part) part=bits[i].replace(/^(er|sie|es|ich)\s+/i,"").trim();
+    }
+    if(!part) return null;
+    part=part.replace(/\s*\(.*\)$/,"").trim();
+    if(!prat || (/\s/.test(prat) && !PARTICLE.test(prat))) prat=prat.split(/\s+/)[0];
+    return { prat:prat, part:part, aux:aux };
+  }
+
+  // the du form follows from the er form, once the stem's last letter is taken into account
+  function duFromEr(inf, er){
+    er=String(er||"").replace(/^(er|sie|es)\s+/i,"").trim();
+    if(!er) return "";
+    var sp=splitPrefix(er), tail=sp.sep?(" "+sp.sep):"", e=sp.base;
+    var bare=vStem(sepOf(inf)?sepOf(inf).rest:inf);
+    var out;
+    if(/et$/.test(e))                       out=e.slice(0,-1)+"st";      // arbeitet -> arbeitest
+    else{
+      var stem=/t$/.test(e)?e.slice(0,-1):e;
+      if(/[sßxz]$/.test(stem))              out=stem+"t";                // liest, isst
+      else if(/t$/.test(bare))              out=e+"st";                  // rät -> rätst
+      else                                   out=stem+"st";              // gibt -> gibst
+    }
+    return out+tail;
+  }
+
+  // remember what a verb's parts are, so every later card conjugates it properly
+  function learnVerb(c){
+    if(!c || c.cat!=="verb") return;
+    var inf=String(c.de||"").replace(/^sich\s+/,"").trim();
+    if(!inf) return;
+    var v=(c.extra&&c.extra.verb)||null;
+    var er="", prat="", part="", aux="";
+    if(v && v.praesens && v.praesens.er) er=v.praesens.er;
+    if(v && v.praeteritum) prat=String(v.praeteritum).replace(/^ich\s+/,"").trim();
+    if(v && v.perfekt){
+      var pm=String(v.perfekt).replace(/^ich\s+/,"").match(/^(habe|bin)\s+(.+)$/);
+      if(pm){ aux=pm[1]==="bin"?"sein":"haben"; part=pm[2]; }
+    }
+    if(!er && c.conj)  er=String(c.conj).replace(/^(er|sie|es)\s+/i,"").trim();
+    if((!prat||!part) && c.past){
+      var p=parsePast(c.past);
+      if(p){ if(!prat) prat=p.prat; if(!part) part=p.part; if(!aux) aux=p.aux; }
+    }
+    if(!prat && !part && !er) return;                  // nothing worth keeping
+    var du=(v&&v.praesens&&v.praesens.du) || duFromEr(inf, er);
+    // "er zieht um" and "zog um" both say the verb separates; work it out instead of being told
+    var sep="";
+    [er, prat, du].forEach(function(f){
+      if(sep || !f) return;
+      var m=String(f).match(PARTICLE);
+      if(m && inf.indexOf(m[1])===0) sep=m[1];
+    });
+    var had=LEARNED[inf]||{};
+    LEARNED[inf]={ du:du||had.du||"", er:er||had.er||"", prat:prat||had.prat||"",
+                   part:part||had.part||"", aux:aux||had.aux||"haben",
+                   sep:sep||had.sep||"", _t:Date.now() };
+    irrSave();
+  }
+
+  // built-in table first, then anything the app has worked out since
+  function partsFor(inf){
+    var b=IRREG[inf];
+    var l=LEARNED[inf];
+    if(!b && !l) return null;
+    return { du:(l&&l.du)||(b&&b[0])||"", er:(l&&l.er)||(b&&b[1])||"",
+             prat:(l&&l.prat)||(b&&b[2])||"", part:(l&&l.part)||(b&&b[3])||"",
+             aux:(l&&l.aux)||(b&&b[4])||"haben" };
   }
 
   var AUX={
@@ -4266,6 +4371,7 @@
     mk("Edit", function(){ openEdit(c.id); });
     b.appendChild(row);
 
+    rememberVerb(c);                      // an older card still has conj/past worth keeping
     var vtw=verbTable(c);
     if(vtw) b.appendChild(vtw);
 
