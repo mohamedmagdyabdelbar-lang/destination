@@ -15,7 +15,7 @@
   var chat=[], chatCtx=null, busy=false, aiCtl=null;
   var syncTimer=null, syncing=false, lastPull=0, syncedOnce=false;
 
-  var BUILD="2027-01-01 17:30";
+  var BUILD="2027-01-02 16:11";
   var $=function(id){ return document.getElementById(id); };
   // binding to an element that is not there must never kill the rest of the script
   function on(id, ev, fn){ var e=$(id); if(e) e.addEventListener(ev, fn); }
@@ -710,7 +710,7 @@
     hideUndo();
     scrollMem[curKey] = window.scrollY || 0;     // remember the screen we are leaving
     var key = viewKey(v);
-    ["home","add","form","study","ai","vocab","word","notes","weak","setup","texte","text","textedit"].forEach(function(n){
+    ["home","add","form","study","ai","vocab","word","notes","weak","setup","texte","text","textedit","verbs"].forEach(function(n){
       $("s-"+n).classList.toggle("hide", n!==v);
     });
     var fb=$("fab");
@@ -729,6 +729,7 @@
     if(v==="word") renderWord();
     if(v==="notes") renderNotes();
     if(v==="weak") renderWeak();
+    if(v==="verbs") renderVerbs();
     if(v==="setup") renderSetup();
     if(v==="texte") renderTexte();
     if(v==="text") renderText();
@@ -853,6 +854,17 @@
     var tt=$("t-texts"); if(tt) tt.textContent=liveTexts().length||"";
     var tn=$("t-notes"); if(tn) tn.textContent=liveNotes().length||"";
     var tw=$("t-weak");  if(tw) tw.textContent=errs.length||"";
+    var tv=$("t-verbs");
+    if(tv){                                   // how many of these verbs you already hold
+      var have={}; live().forEach(function(c){ have[fold(c.de)]=1; });
+      var got=0, tot=0;
+      ["dat","both","akk"].forEach(function(k){
+        VERB_LISTS[k].items.forEach(function(it){
+          tot++; if(have[fold(it[0])]||have[fold(it[0].replace(/^sich\s+/,""))]) got++;
+        });
+      });
+      tv.textContent=got+"/"+tot;
+    }
 
     // one clear next action
     var cta=$("cta-study"), main=$("cta-main"), sub=$("cta-sub");
@@ -2792,15 +2804,25 @@
 
   // present tense with pronouns, plus the case the verb governs
   function verbTable(c){
+    var known=knownCase(c.de);
     var v=c.extra && c.extra.verb;
-    if(!v) return null;
+    if(!v && !known) return null;
+    v = v ? Object.create(v) : { praesens:{}, praeteritum:"", perfekt:"" };
+    v.kasus = known || v.kasus;                 // the reference list overrules a guess
     var box=document.createElement("div");
     box.className="vt";
 
     var tags=document.createElement("div"); tags.className="vtags";
     if(v.kasus){
-      var k=document.createElement("span"); k.className="vtag kas";
-      k.textContent="+ "+v.kasus; tags.appendChild(k);
+      var k=document.createElement("button"); k.className="vtag kas";
+      k.textContent="+ "+v.kasus;
+      k.title="Open the verb list";
+      k.addEventListener("click", function(){
+        verbTab = v.kasus===VERB_LISTS.dat.label ? "dat"
+                : v.kasus===VERB_LISTS.both.label ? "both" : "akk";
+        verbQuery=""; go("verbs");
+      });
+      tags.appendChild(k);
     }
     if(c.prep){ var pp=document.createElement("span"); pp.className="vtag"; pp.textContent=c.prep; tags.appendChild(pp); }
     if(v.separable){ var sp=document.createElement("span"); sp.className="vtag"; sp.textContent="trennbar"; tags.appendChild(sp); }
@@ -2971,6 +2993,247 @@
       setKind(""); paintKind();          // one word or a short phrase: look it up properly
       lookOnly();
     }
+  }
+
+  /* ============ verbs by case ============ */
+  // Akkusativ is the default for most verbs. The Dativ list is a closed class:
+  // it is short enough to memorise, and that is where the marks are won.
+  var VERB_LISTS = {
+    dat: { label:"Dativ", short:"Dat",
+      note:"A closed list — learn these and you have almost all of them. The object is the person.",
+      items:[
+        ["ähneln","to resemble","Er ähnelt seinem Vater.","He looks like his father."],
+        ["antworten","to answer (sb)","Ich antworte dem Lehrer.","I answer the teacher."],
+        ["auffallen","to strike, to be noticed by","Der Fehler fällt mir auf.","I notice the mistake."],
+        ["ausweichen","to dodge, to avoid","Er weicht dem Auto aus.","He dodges the car."],
+        ["begegnen","to meet, to run into","Ich bin ihm gestern begegnet.","I ran into him yesterday."],
+        ["danken","to thank","Ich danke dir.","I thank you."],
+        ["dienen","to serve","Das dient der Gesundheit.","That serves your health."],
+        ["drohen","to threaten","Er droht mir.","He is threatening me."],
+        ["einfallen","to occur to sb","Mir fällt nichts ein.","Nothing comes to mind."],
+        ["entsprechen","to correspond to","Das entspricht den Regeln.","That matches the rules."],
+        ["fehlen","to be missing to sb","Du fehlst mir.","I miss you."],
+        ["folgen","to follow","Der Hund folgt dem Kind.","The dog follows the child."],
+        ["gefallen","to please, to like","Das Bild gefällt mir.","I like the picture."],
+        ["gehorchen","to obey","Das Kind gehorcht den Eltern.","The child obeys the parents."],
+        ["gehören","to belong to","Das Buch gehört meiner Schwester.","The book belongs to my sister."],
+        ["gelingen","to succeed","Der Kuchen gelingt mir nie.","My cake never works out."],
+        ["genügen","to be enough for","Das genügt mir.","That is enough for me."],
+        ["gratulieren","to congratulate","Ich gratuliere dir zum Geburtstag.","Happy birthday."],
+        ["helfen","to help","Kannst du mir helfen?","Can you help me?"],
+        ["imponieren","to impress","Seine Ruhe imponiert mir.","His calm impresses me."],
+        ["leidtun","to be sorry","Es tut mir leid.","I am sorry."],
+        ["misstrauen","to distrust","Ich misstraue ihm.","I do not trust him."],
+        ["sich nähern","to approach","Wir nähern uns dem Ziel.","We are nearing the goal."],
+        ["nützen","to be of use to","Das nützt mir nichts.","That is no use to me."],
+        ["passen","to fit, to suit","Der Termin passt mir nicht.","That time does not suit me."],
+        ["passieren","to happen to","Was ist dir passiert?","What happened to you?"],
+        ["raten","to advise","Ich rate dir zu warten.","I advise you to wait."],
+        ["schaden","to harm","Rauchen schadet der Gesundheit.","Smoking harms your health."],
+        ["schmecken","to taste good to","Das Essen schmeckt mir.","I like the food."],
+        ["trauen","to trust","Ich traue ihm nicht.","I do not trust him."],
+        ["unterliegen","to lose to, to be subject to","Er unterlag dem Gegner.","He lost to his opponent."],
+        ["vertrauen","to trust","Ich vertraue meinem Freund.","I trust my friend."],
+        ["verzeihen","to forgive","Verzeih mir bitte!","Please forgive me."],
+        ["wehtun","to hurt","Mein Rücken tut mir weh.","My back hurts."],
+        ["widersprechen","to contradict","Er widerspricht dem Chef.","He contradicts the boss."],
+        ["zuhören","to listen to","Hör mir zu!","Listen to me."],
+        ["zusehen","to watch","Ich sehe dir zu.","I am watching you."],
+        ["zustimmen","to agree with","Ich stimme dir zu.","I agree with you."]
+      ]},
+    both: { label:"Dativ + Akkusativ", short:"Dat+Akk",
+      note:"Two objects: the person in Dativ, the thing in Akkusativ. Mostly giving, taking and saying.",
+      items:[
+        ["anvertrauen","to entrust","Ich vertraue dir mein Geheimnis an.","I entrust you with my secret."],
+        ["beantworten","to answer (sth)","Er beantwortet mir die Frage.","He answers the question for me."],
+        ["beweisen","to prove","Beweis mir das!","Prove it to me."],
+        ["borgen","to lend","Ich borge dir mein Fahrrad.","I lend you my bike."],
+        ["bringen","to bring","Bring mir bitte einen Kaffee.","Bring me a coffee please."],
+        ["empfehlen","to recommend","Ich empfehle dir dieses Buch.","I recommend you this book."],
+        ["erklären","to explain","Sie erklärt mir die Regel.","She explains the rule to me."],
+        ["erlauben","to allow","Meine Eltern erlauben mir das nicht.","My parents do not allow me that."],
+        ["erzählen","to tell","Erzähl mir eine Geschichte!","Tell me a story."],
+        ["geben","to give","Gib mir den Schlüssel.","Give me the key."],
+        ["glauben","to believe","Ich glaube dir kein Wort.","I do not believe a word you say."],
+        ["kaufen","to buy","Mein Vater kauft mir ein Motorrad.","My father is buying me a motorbike."],
+        ["leihen","to lend","Ich leihe dir mein Auto.","I lend you my car."],
+        ["liefern","to deliver","Die Firma liefert uns die Ware.","The company delivers us the goods."],
+        ["mitteilen","to inform, to notify","Er teilt mir das Ergebnis mit.","He tells me the result."],
+        ["rauben","to rob sb of sth","Der Lärm raubt mir den Schlaf.","The noise robs me of sleep."],
+        ["reichen","to pass, to hand","Reich mir bitte das Salz.","Pass me the salt please."],
+        ["sagen","to say, to tell","Sag mir die Wahrheit.","Tell me the truth."],
+        ["schenken","to give as a present","Sie schenkt ihm eine Uhr.","She gives him a watch."],
+        ["schicken","to send","Ich schicke dir eine Nachricht.","I am sending you a message."],
+        ["schreiben","to write","Schreib mir eine E-Mail.","Write me an email."],
+        ["senden","to send","Wir senden Ihnen die Rechnung.","We are sending you the invoice."],
+        ["stehlen","to steal","Er hat mir das Geld gestohlen.","He stole the money from me."],
+        ["überlassen","to leave sth to sb","Ich überlasse dir die Entscheidung.","I leave the decision to you."],
+        ["verbieten","to forbid","Ich verbiete dir das Rauchen.","I forbid you to smoke."],
+        ["verschweigen","to keep sth from sb","Er verschweigt mir die Wahrheit.","He is hiding the truth from me."],
+        ["versprechen","to promise","Du hast mir das versprochen.","You promised me that."],
+        ["wegnehmen","to take away","Nimm ihm das Messer weg!","Take the knife away from him."],
+        ["wünschen","to wish","Ich wünsche dir viel Glück.","I wish you good luck."],
+        ["zeigen","to show","Zeig mir dein Zimmer.","Show me your room."]
+      ]},
+    akk: { label:"Akkusativ", short:"Akk",
+      note:"The default. Most verbs with an object take Akkusativ, so these are worth knowing but not memorising as a list.",
+      items:[
+        ["abholen","to pick up","Ich hole dich ab.","I will pick you up."],
+        ["anrufen","to call","Ruf mich an!","Call me."],
+        ["bauen","to build","Sie bauen ein Haus.","They are building a house."],
+        ["benutzen","to use","Ich benutze den Computer.","I am using the computer."],
+        ["beobachten","to observe","Er beobachtet die Vögel.","He is watching the birds."],
+        ["beschreiben","to describe","Beschreib das Bild.","Describe the picture."],
+        ["besuchen","to visit","Wir besuchen unsere Oma.","We are visiting our grandma."],
+        ["bezahlen","to pay","Ich bezahle die Rechnung.","I am paying the bill."],
+        ["brauchen","to need","Ich brauche einen Stift.","I need a pen."],
+        ["einladen","to invite","Ich lade dich ein.","I am inviting you."],
+        ["erwarten","to expect","Wir erwarten einen Gast.","We are expecting a guest."],
+        ["essen","to eat","Ich esse einen Apfel.","I am eating an apple."],
+        ["finden","to find","Ich finde den Schlüssel nicht.","I cannot find the key."],
+        ["fragen","to ask","Frag den Lehrer.","Ask the teacher."],
+        ["haben","to have","Ich habe einen Bruder.","I have a brother."],
+        ["holen","to fetch","Hol bitte das Buch.","Fetch the book please."],
+        ["hören","to hear","Hörst du die Musik?","Do you hear the music?"],
+        ["kennen","to know (sb/sth)","Ich kenne den Mann.","I know the man."],
+        ["kochen","to cook","Sie kocht eine Suppe.","She is cooking a soup."],
+        ["kritisieren","to criticise","Er kritisiert den Plan.","He criticises the plan."],
+        ["legen","to lay, to put down","Leg das Buch auf den Tisch.","Put the book on the table."],
+        ["lernen","to learn","Ich lerne Deutsch.","I am learning German."],
+        ["lesen","to read","Er liest die Zeitung.","He is reading the paper."],
+        ["lieben","to love","Ich liebe meine Familie.","I love my family."],
+        ["machen","to make, to do","Ich mache die Hausaufgaben.","I am doing the homework."],
+        ["mögen","to like","Ich mag den Film.","I like the film."],
+        ["nehmen","to take","Nimm den Bus.","Take the bus."],
+        ["öffnen","to open","Öffne das Fenster.","Open the window."],
+        ["putzen","to clean","Ich putze die Zähne.","I am brushing my teeth."],
+        ["schließen","to close","Schließ die Tür.","Close the door."],
+        ["sehen","to see","Ich sehe den Turm.","I can see the tower."],
+        ["setzen","to set, to place","Setz das Kind auf den Stuhl.","Put the child on the chair."],
+        ["stellen","to stand sth somewhere","Stell die Flasche auf den Tisch.","Put the bottle on the table."],
+        ["suchen","to look for","Ich suche meine Brille.","I am looking for my glasses."],
+        ["tragen","to carry, to wear","Er trägt einen Mantel.","He is wearing a coat."],
+        ["treffen","to meet","Ich treffe meinen Freund.","I am meeting my friend."],
+        ["trinken","to drink","Sie trinkt einen Tee.","She is drinking a tea."],
+        ["unterstützen","to support","Wir unterstützen den Plan.","We support the plan."],
+        ["vergessen","to forget","Ich habe den Termin vergessen.","I forgot the appointment."],
+        ["verlassen","to leave","Er verlässt das Haus.","He leaves the house."],
+        ["verstehen","to understand","Ich verstehe die Frage nicht.","I do not understand the question."],
+        ["waschen","to wash","Ich wasche das Auto.","I am washing the car."],
+        ["wiederholen","to repeat","Wiederhol den Satz.","Repeat the sentence."]
+      ]}
+  };
+
+  // a verb the list knows overrules whatever the AI guessed
+  var VERB_CASE=(function(){
+    var m={};
+    ["akk","dat","both"].forEach(function(k){
+      VERB_LISTS[k].items.forEach(function(it){
+        m[fold(it[0].replace(/^sich\s+/,""))] = VERB_LISTS[k].label;
+      });
+    });
+    return m;
+  })();
+  function knownCase(de){
+    if(!de) return "";
+    return VERB_CASE[fold(String(de).replace(/^(sich|etw\.?|jdn\.?|jdm\.?)\s+/,""))] || "";
+  }
+
+  var verbTab="dat", verbQuery="";
+
+  function renderVerbs(){
+    var b=$("verbs-body"); b.innerHTML="";
+
+    var tabs=document.createElement("div"); tabs.className="vtabs";
+    ["dat","both","akk"].forEach(function(k){
+      var t=document.createElement("button");
+      t.className="vtab"+(verbTab===k?" on":"");
+      t.textContent=VERB_LISTS[k].label+" ("+VERB_LISTS[k].items.length+")";
+      t.addEventListener("click", function(){ verbTab=k; renderVerbs(); });
+      tabs.appendChild(t);
+    });
+    b.appendChild(tabs);
+
+    var g=VERB_LISTS[verbTab];
+    var note=document.createElement("p"); note.className="vnote"; note.textContent=g.note;
+    b.appendChild(note);
+
+    var sb=document.createElement("input");
+    sb.className="nsearch"; sb.type="search"; sb.value=verbQuery;
+    sb.placeholder="Search these verbs\u2026";
+    b.appendChild(sb);
+
+    var listBox=document.createElement("div");
+    b.appendChild(listBox);
+
+    function draw(){
+      listBox.innerHTML="";
+      var q=fold(verbQuery);
+      var items=g.items.filter(function(it){
+        return !q || fold(it[0]).indexOf(q)>-1 || fold(it[1]).indexOf(q)>-1;
+      });
+      if(!items.length){
+        var no=document.createElement("div"); no.className="empty";
+        no.textContent="No verb here matches \u201c"+verbQuery+"\u201d.";
+        listBox.appendChild(no); return;
+      }
+      var mine={};
+      live().forEach(function(c){ mine[fold(c.de)]=c.id; });
+
+      items.forEach(function(it){
+        var row=document.createElement("div"); row.className="vrow";
+
+        var top=document.createElement("div"); top.className="vrtop";
+        var de=document.createElement("b"); de.textContent=it[0]; top.appendChild(de);
+        var en=document.createElement("span"); en.textContent=it[1]; top.appendChild(en);
+        row.appendChild(top);
+
+        var ex=document.createElement("div"); ex.className="vrex";
+        var d1=document.createElement("i"); d1.textContent=it[2]; ex.appendChild(d1);
+        var d2=document.createElement("u"); d2.textContent=it[3]; ex.appendChild(d2);
+        row.appendChild(ex);
+
+        var bar=document.createElement("div"); bar.className="vrbar";
+        var have=mine[fold(it[0])] || mine[fold(it[0].replace(/^sich\s+/,""))];
+        if(have){
+          var go2=document.createElement("button");
+          go2.className="vmini have"; go2.textContent="in my deck";
+          go2.addEventListener("click", function(){ openWord(have); });
+          bar.appendChild(go2);
+        }else{
+          var add=document.createElement("button");
+          add.className="vmini"; add.textContent="+ add as card";
+          add.addEventListener("click", function(){
+            add.disabled=true; add.textContent="adding\u2026";
+            addFromList(it, add);
+          });
+          bar.appendChild(add);
+        }
+        var say=document.createElement("button");
+        say.className="vmini"; say.textContent="\uD83D\uDD0A";
+        say.addEventListener("click", function(){ speak(it[2]); });
+        bar.appendChild(say);
+        row.appendChild(bar);
+
+        listBox.appendChild(row);
+      });
+    }
+    sb.addEventListener("input", function(){ verbQuery=sb.value; draw(); });
+    draw();
+  }
+
+  // a verb from the reference list becomes a card without asking the AI anything
+  function addFromList(it, btn){
+    var de=it[0];
+    var dup=live().filter(function(c){ return fold(c.de)===fold(de); })[0];
+    if(dup){ openWord(dup.id); return; }
+    var c=newCard({ cat:"verb", de:de, en:it[1], ex:it[2], exEn:it[3],
+                    topic:"Verbs + "+VERB_LISTS[verbTab].short });
+    c.extra={ verb:{ praesens:{}, praeteritum:"", perfekt:"",
+                     kasus:VERB_LISTS[verbTab].label, separable:false, reflexive:/^sich\s/.test(de) } };
+    cards.unshift(c); save();
+    toast("Added "+de);
+    renderVerbs();
   }
 
   /* ============ lessons: a pasted note kept exactly as written ============ */
